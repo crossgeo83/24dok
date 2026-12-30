@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>태을주·기도주 24독 (시작·끝 구간 감지)</title>
+  <title>태을주·기도주 24독 (시작·끝 다중 후보)</title>
   <style>
     :root {
       --bg: #f8f6f0;
@@ -233,12 +233,6 @@
     }
     .field input[type="range"] { width: 100%; accent-color: var(--accent); }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
     .toast {
       position: fixed; bottom: 24px; left: 50%;
       transform: translateX(-50%) translateY(20px);
@@ -257,7 +251,7 @@
       <div class="header">
         <div>
           <div class="title">태을주·기도주 24독</div>
-          <div class="subtitle">시작·끝 2단 구간 감지 · 무휴지 연독 대응</div>
+          <div class="subtitle">시작·끝 다중 후보 감지 · 훔리함리 끝 기준</div>
         </div>
         <div class="top-controls">
           <button class="btn-sm" id="btnMode">다크 모드</button>
@@ -318,31 +312,26 @@
       <div class="field">
         <label>
           <span>구간 인식 기준 (자모 일치율)</span>
-          <span id="thresholdVal">55%</span>
+          <span id="thresholdVal">50%</span>
         </label>
-        <input type="range" id="thresholdRange" min="40" max="85" step="5" value="55" />
+        <input type="range" id="thresholdRange" min="35" max="85" step="5" value="50" />
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label>태을주 시작 구간</label>
-          <input type="text" id="taeulStart" value="태을천 상원군" />
-        </div>
-        <div class="field">
-          <label>태을주 끝 구간</label>
-          <input type="text" id="taeulEnd" value="훔리함리 사바하" />
-        </div>
+      <div class="field">
+        <label>태을주 시작 구간 후보 (쉼표로 구분)</label>
+        <input type="text" id="taeulStart" value="태을천 상원군,태유천 상원군,태을천,상원군" />
       </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label>기도주 시작 구간</label>
-          <input type="text" id="gidoStart" value="시천주 조화정" />
-        </div>
-        <div class="field">
-          <label>기도주 끝 구간</label>
-          <input type="text" id="gidoEnd" value="지기금지 원위대강" />
-        </div>
+      <div class="field">
+        <label>태을주 끝 구간 후보 (사바하 제외 · 훔리함리 기준)</label>
+        <input type="text" id="taeulEnd" value="훔리함리,흠리합리,훔리,함리,승리합니다" />
+      </div>
+      <div class="field">
+        <label>기도주 시작 구간 후보 (쉼표로 구분)</label>
+        <input type="text" id="gidoStart" value="시천주 조화정,시천주,조화정" />
+      </div>
+      <div class="field">
+        <label>기도주 끝 구간 후보 (쉼표로 구분)</label>
+        <input type="text" id="gidoEnd" value="지기금지 원위대강,원위대강,지기금지,오니대강" />
       </div>
 
       <div style="display:flex; gap:8px;">
@@ -372,9 +361,8 @@
 
     let stageIdx = 0;
     let counts = [0, 0, 0, 0, 0];
-    let thresholdPct = parseInt(localStorage.getItem("dok24_th_v2") || "55", 10);
+    let thresholdPct = parseInt(localStorage.getItem("dok24_th_v3") || "50", 10);
 
-    // 2단 상태 머신: "WAIT_START" -> "WAIT_END" -> (+1 & 끝 위치까지만 버퍼 잘라냄) -> "WAIT_START"
     let phase = "WAIT_START";
     let recognition = null;
     let isListening = false;
@@ -416,18 +404,18 @@
     thresholdRange.addEventListener("input", () => {
       thresholdPct = parseInt(thresholdRange.value, 10);
       thresholdVal.textContent = thresholdPct + "%";
-      localStorage.setItem("dok24_th_v2", String(thresholdPct));
+      localStorage.setItem("dok24_th_v3", String(thresholdPct));
     });
 
     ["taeulStart","taeulEnd","gidoStart","gidoEnd"].forEach(id => {
       const el = document.getElementById(id);
-      const saved = localStorage.getItem("dok24_" + id);
+      const saved = localStorage.getItem("dok24_v3_" + id);
       if (saved) el.value = saved;
-      el.addEventListener("input", () => localStorage.setItem("dok24_" + id, el.value));
+      el.addEventListener("input", () => localStorage.setItem("dok24_v3_" + id, el.value));
     });
 
     // -------------------------------------------------
-    // 한글 자모 분리 및 슬라이딩 윈도우 매칭
+    // 한글 자모 분리 및 다중 후보 슬라이딩 윈도우 매칭
     // -------------------------------------------------
     const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
     const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
@@ -435,7 +423,7 @@
 
     function toJamoWithMap(raw) {
       let jamo = "";
-      const rawEndIdx = []; // 각 자모가 원본 raw 문자열의 몇 번째 글자 끝인지 기록
+      const rawEndIdx = [];
       for (let i = 0; i < raw.length; i++) {
         const ch = raw[i];
         const code = ch.charCodeAt(0);
@@ -476,33 +464,39 @@
       return 1 - dp[n] / Math.max(m, n);
     }
 
-    // 버퍼 안에서 pattern과 가장 잘 맞는 구간과 그 끝 위치(원본 인덱스)를 찾음
-    function findBestSegment(bufferText, patternText) {
+    function findBestAmongCandidates(bufferText, candidatesCsv) {
+      const candidates = (candidatesCsv || "").split(",").map(s => s.trim()).filter(Boolean);
       const { jamo: s, rawEndIdx } = toJamoWithMap(bufferText);
-      const p = toJamo(patternText);
-      if (!s || !p || s.length < Math.floor(p.length * 0.5)) {
-        return { score: 0, endRawPos: 0 };
-      }
-      const winLen = p.length;
+      if (!s || candidates.length === 0) return { score: 0, endRawPos: 0, matched: "" };
+
       let bestScore = 0;
       let bestEndJamo = 0;
+      let bestMatched = "";
 
-      // 시작/끝 구간 길이만큼 슬라이딩하며 탐색 (길이 ±2 오차 허용)
-      const lens = [Math.max(4, winLen - 2), winLen, winLen + 2];
-      for (const L of lens) {
-        if (s.length < L) continue;
-        for (let start = 0; start <= s.length - L; start++) {
-          const sub = s.slice(start, start + L);
-          const sim = levenshteinSim(sub, p);
-          if (sim > bestScore) {
-            bestScore = sim;
-            bestEndJamo = start + L - 1;
+      for (const pat of candidates) {
+        const p = toJamo(pat);
+        if (!p || s.length < Math.max(2, Math.floor(p.length * 0.5))) continue;
+
+        const winLen = p.length;
+        const lens = [Math.max(2, winLen - 2), winLen, winLen + 2];
+        for (const L of lens) {
+          if (s.length < L) continue;
+          for (let start = 0; start <= s.length - L; start++) {
+            const sub = s.slice(start, start + L);
+            const sim = levenshteinSim(sub, p);
+            if (sim > bestScore) {
+              bestScore = sim;
+              bestEndJamo = start + L - 1;
+              bestMatched = pat;
+            }
           }
         }
       }
+
       return {
         score: Math.round(bestScore * 100),
-        endRawPos: rawEndIdx[bestEndJamo] || 0
+        endRawPos: rawEndIdx[bestEndJamo] || 0,
+        matched: bestMatched
       };
     }
 
@@ -621,7 +615,6 @@
     function processStream(fullText) {
       if (fullText.length < consumedChars) consumedChars = 0;
 
-      // 버퍼에서 아직 처리되지 않은 뒷부분만 반복 탐색 (1독·2독이 한 번에 붙어 들어와도 모두 처리)
       let guard = 0;
       while (guard++ < 4) {
         const buf = fullText.slice(consumedChars).trimStart();
@@ -633,27 +626,25 @@
         }
 
         const st = STAGES[stageIdx];
-        const startPat = (st.type === "gido") ? gidoStartEl.value : taeulStartEl.value;
-        const endPat   = (st.type === "gido") ? gidoEndEl.value   : taeulEndEl.value;
+        const startCsv = (st.type === "gido") ? gidoStartEl.value : taeulStartEl.value;
+        const endCsv   = (st.type === "gido") ? gidoEndEl.value   : taeulEndEl.value;
 
         sttText.textContent = buf;
 
         if (phase === "WAIT_START") {
-          const res = findBestSegment(buf, startPat);
-          sttScore.textContent = `시작 ${res.score}%`;
+          const res = findBestAmongCandidates(buf, startCsv);
+          sttScore.textContent = res.matched ? `시작(${res.matched}) ${res.score}%` : `시작 ${res.score}%`;
           if (res.score >= thresholdPct && res.endRawPos > 0) {
-            // 시작 위치까지만 소비하고, 나머지(주문 본문·끝부분)는 버퍼에 유지
             consumedChars += leadSpaces + res.endRawPos;
             phase = "WAIT_END";
             updatePhaseBadges();
-            continue; // 같은 스트림 안에 끝부분까지 이미 들어왔는지 즉시 이어서 검사
+            continue;
           }
           break;
         } else {
-          const res = findBestSegment(buf, endPat);
-          sttScore.textContent = `끝 ${res.score}%`;
+          const res = findBestAmongCandidates(buf, endCsv);
+          sttScore.textContent = res.matched ? `끝(${res.matched}) ${res.score}%` : `끝 ${res.score}%`;
           if (res.score >= thresholdPct && res.endRawPos > 0) {
-            // 끝 위치까지만 소비 (바로 뒤에 붙은 다음 1독의 시작부분은 그대로 살려둠)
             consumedChars += leadSpaces + res.endRawPos;
             phase = "WAIT_START";
             incrementCount();
