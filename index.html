@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>태을주·기도주 24독 (키워드 감지)</title>
+  <title>태을주·기도주 24독 (자모 유사도)</title>
   <style>
     :root {
       --bg: #f8f6f0;
@@ -13,7 +13,6 @@
       --border: #e5e0d5;
       --accent: #2c6e91;
       --accent-soft: rgba(44, 110, 145, 0.12);
-      --wait: #8a6d3b;
       --ok: #3d7a5a;
       --shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
     }
@@ -119,7 +118,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 22px 16px 18px;
+      padding: 20px 16px 18px;
       cursor: pointer;
       user-select: none;
     }
@@ -128,7 +127,7 @@
 
     .ring-wrap {
       position: relative;
-      width: 204px; height: 204px;
+      width: 200px; height: 200px;
       display: flex; align-items: center; justify-content: center;
     }
     svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -155,7 +154,7 @@
     .stt-box {
       width: 100%;
       margin-top: 12px;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 12px;
       background: var(--bg);
       border: 1.5px solid var(--border);
@@ -164,24 +163,40 @@
     }
     .stt-box.hit {
       border-color: var(--ok);
-      background: rgba(61, 122, 90, 0.12);
+      background: rgba(61, 122, 90, 0.14);
     }
     .stt-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
+      gap: 6px;
     }
     .stt-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
-    .stt-badge {
-      font-size: 0.7rem;
+    .stt-score {
+      font-size: 0.74rem;
       font-weight: 800;
-      color: var(--ok);
-      opacity: 0;
-      transition: opacity 0.2s;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
     }
-    .stt-box.hit .stt-badge { opacity: 1; }
-    .stt-text { min-height: 1.3em; color: var(--text); word-break: keep-all; font-weight: 600; }
+    .stt-box.hit .stt-score { color: var(--ok); }
+    .stt-text { min-height: 1.4em; color: var(--text); word-break: keep-all; font-weight: 600; }
+
+    .sim-bar-wrap {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .sim-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s ease, background 0.15s ease;
+    }
+    .stt-box.hit .sim-bar-fill { background: var(--ok); }
 
     .actions {
       display: grid;
@@ -198,11 +213,25 @@
     .btn-sub { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
 
     .field { margin-bottom: 10px; }
-    .field label { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-    .field input[type="text"] {
-      width: 100%; padding: 8px 10px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 0.82rem;
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input[type="text"],
+    .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-family: inherit;
+      resize: vertical;
     }
     .field input[type="range"] { width: 100%; accent-color: var(--accent); }
 
@@ -224,7 +253,7 @@
       <div class="header">
         <div>
           <div class="title">태을주·기도주 24독</div>
-          <div class="subtitle">키워드 감지 시 즉시 비움 · 다음 주문 새로 인식</div>
+          <div class="subtitle">자모 발음 유사도 판정 · 마이크 끊김 없음</div>
         </div>
         <div class="top-controls">
           <button class="btn-sm" id="btnMode">다크 모드</button>
@@ -265,10 +294,13 @@
 
       <div class="stt-box" id="sttBox">
         <div class="stt-header">
-          <span class="stt-label">방금 인식된 말 (감지되면 즉시 초기화)</span>
-          <span class="stt-badge" id="sttBadge">✓ +1 감지!</span>
+          <span class="stt-label">현재 읽는 중 (통과 시 즉시 비움)</span>
+          <span class="stt-score" id="sttScore">유사도 0%</span>
         </div>
         <div class="stt-text" id="sttText">아직 입력 없음</div>
+        <div class="sim-bar-wrap">
+          <div class="sim-bar-fill" id="simBarFill"></div>
+        </div>
       </div>
 
       <div class="actions" onclick="event.stopPropagation()">
@@ -281,18 +313,25 @@
     <div class="card">
       <div class="field">
         <label>
+          <span>인정 기준 유사도 (자모 일치율)</span>
+          <span id="thresholdVal">55%</span>
+        </label>
+        <input type="range" id="thresholdRange" min="35" max="85" step="5" value="55" />
+      </div>
+      <div class="field">
+        <label>
           <span>재인식 대기 간격 (쿨다운)</span>
           <span id="cooldownVal">1.2초</span>
         </label>
         <input type="range" id="cooldownRange" min="600" max="4000" step="200" value="1200" />
       </div>
       <div class="field">
-        <label>태을주 감지 키워드 (쉼표로 구분)</label>
-        <input type="text" id="kwTaeul" value="사바하,사바,바하,훔리,함리,상원군,태을,태율,태울" />
+        <label>태을주 원문 (수정 시 자동 저장)</label>
+        <textarea id="srcTaeul" rows="2">태을천 상원군 훔리치야도래 훔리함리 사바하</textarea>
       </div>
       <div class="field">
-        <label>기도주 감지 키워드 (쉼표로 구분)</label>
-        <input type="text" id="kwGido" value="원위대강,대강,지기금지,만사지,시천주,조화정,영세불망" />
+        <label>기도주 원문 (수정 시 자동 저장)</label>
+        <textarea id="srcGido" rows="2">시천주 조화정 영세불망 만사지 지기금지 원위대강</textarea>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn-sub" id="btnTestAlarm" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">24독 알람 테스트</button>
@@ -305,28 +344,28 @@
 
   <script>
     const CIRC = 2 * Math.PI * 96;
-    const CHANT_TEXT = {
-      taeul: "태을천 상원군 훔리치야도래 훔리함리 사바하",
-      gido: "시천주 조화정 영세불망 만사지 지기금지 원위대강",
-      wait: "중간 주문은 카운트하지 않습니다. 태을주 키워드가 다시 들리면 4단계(24독)로 자동 진입합니다."
-    };
+    const DEFAULT_TAEUL = "태을천 상원군 훔리치야도래 훔리함리 사바하";
+    const DEFAULT_GIDO  = "시천주 조화정 영세불망 만사지 지기금지 원위대강";
+    const WAIT_GUIDE    = "중간 주문은 카운트하지 않습니다. 태을주 원문 유사도가 기준을 넘으면 4단계(24독)로 자동 진입합니다.";
 
     const STAGES = [
-      { id: 0, type: "taeul", short: "초반 태을", title: "1단계 · 초반 태을주", text: CHANT_TEXT.taeul, goal: 4, alarm: false },
-      { id: 1, type: "gido",  short: "초반 기도", title: "2단계 · 초반 기도주", text: CHANT_TEXT.gido,  goal: 4, alarm: false },
-      { id: 2, type: "wait",  short: "중간 대기", title: "3단계 · 중간 기도 (대기)", text: CHANT_TEXT.wait, goal: 0, alarm: false },
-      { id: 3, type: "taeul", short: "태을 24",  title: "4단계 · 태을주 24독", text: CHANT_TEXT.taeul, goal: 24, alarm: true },
-      { id: 4, type: "gido",  short: "기도 24",  title: "5단계 · 기도주 24독", text: CHANT_TEXT.gido,  goal: 24, alarm: true }
+      { id: 0, type: "taeul", short: "초반 태을", title: "1단계 · 초반 태을주", goal: 4, alarm: false },
+      { id: 1, type: "gido",  short: "초반 기도", title: "2단계 · 초반 기도주", goal: 4, alarm: false },
+      { id: 2, type: "wait",  short: "중간 대기", title: "3단계 · 중간 기도 (대기)", goal: 0, alarm: false },
+      { id: 3, type: "taeul", short: "태을 24",  title: "4단계 · 태을주 24독", goal: 24, alarm: true },
+      { id: 4, type: "gido",  short: "기도 24",  title: "5단계 · 기도주 24독", goal: 24, alarm: true }
     ];
 
     let stageIdx = 0;
     let counts = [0, 0, 0, 0, 0];
     let lastCountTime = 0;
+    let thresholdPct = parseInt(localStorage.getItem("dok24_threshold") || "55", 10);
     let cooldownMs = parseInt(localStorage.getItem("dok24_cooldown") || "1200", 10);
 
+    // 마이크를 끄지 않고 이미 카운트한 글자 위치만 잘라내기 위한 변수
     let recognition = null;
     let isListening = false;
-    let ignoreUntilReset = false;
+    let consumedLen = 0;
     let wakeLock = null;
     let audioCtx = null;
 
@@ -338,22 +377,40 @@
     const ringFg = document.getElementById("ringFg");
     const statusPill = document.getElementById("statusPill");
     const sttBox = document.getElementById("sttBox");
+    const sttScore = document.getElementById("sttScore");
     const sttText = document.getElementById("sttText");
+    const simBarFill = document.getElementById("simBarFill");
     const btnMic = document.getElementById("btnMic");
     const btnMode = document.getElementById("btnMode");
     const btnWake = document.getElementById("btnWake");
-    const kwTaeulInput = document.getElementById("kwTaeul");
-    const kwGidoInput = document.getElementById("kwGido");
+    const srcTaeul = document.getElementById("srcTaeul");
+    const srcGido = document.getElementById("srcGido");
+    const thresholdRange = document.getElementById("thresholdRange");
+    const thresholdVal = document.getElementById("thresholdVal");
     const cooldownRange = document.getElementById("cooldownRange");
     const cooldownVal = document.getElementById("cooldownVal");
     const toast = document.getElementById("toast");
 
+    // 저장된 설정 복원
     const savedMode = localStorage.getItem("dok24_mode") || "light";
     const savedTheme = localStorage.getItem("dok24_theme") || "sea";
     document.body.dataset.mode = savedMode;
     document.body.dataset.theme = savedTheme;
     btnMode.textContent = savedMode === "dark" ? "라이트 모드" : "다크 모드";
     document.querySelectorAll(".swatch").forEach(el => el.classList.toggle("active", el.dataset.theme === savedTheme));
+
+    srcTaeul.value = localStorage.getItem("dok24_src_taeul") || DEFAULT_TAEUL;
+    srcGido.value  = localStorage.getItem("dok24_src_gido")  || DEFAULT_GIDO;
+    srcTaeul.addEventListener("input", () => { localStorage.setItem("dok24_src_taeul", srcTaeul.value); updateUI(); });
+    srcGido.addEventListener("input",  () => { localStorage.setItem("dok24_src_gido",  srcGido.value);  updateUI(); });
+
+    thresholdRange.value = thresholdPct;
+    thresholdVal.textContent = thresholdPct + "%";
+    thresholdRange.addEventListener("input", () => {
+      thresholdPct = parseInt(thresholdRange.value, 10);
+      thresholdVal.textContent = thresholdPct + "%";
+      localStorage.setItem("dok24_threshold", String(thresholdPct));
+    });
 
     cooldownRange.value = cooldownMs;
     cooldownVal.textContent = (cooldownMs / 1000).toFixed(1) + "초";
@@ -363,13 +420,71 @@
       localStorage.setItem("dok24_cooldown", String(cooldownMs));
     });
 
-    if (localStorage.getItem("dok24_kw_taeul")) kwTaeulInput.value = localStorage.getItem("dok24_kw_taeul");
-    if (localStorage.getItem("dok24_kw_gido")) kwGidoInput.value = localStorage.getItem("dok24_kw_gido");
-    kwTaeulInput.addEventListener("change", () => localStorage.setItem("dok24_kw_taeul", kwTaeulInput.value));
-    kwGidoInput.addEventListener("change", () => localStorage.setItem("dok24_kw_gido", kwGidoInput.value));
+    // -------------------------------------------------
+    // 한글 자모 분리 및 발음 유사도 계산 (0 ~ 100%)
+    // -------------------------------------------------
+    const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+    const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+    const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
 
-    function getKeywords(inputEl) {
-      return inputEl.value.split(",").map(s => s.trim()).filter(Boolean);
+    function toJamo(str) {
+      const clean = (str || "").replace(/[^가-힣a-zA-Z0-9]/g, "");
+      let out = "";
+      for (let i = 0; i < clean.length; i++) {
+        const code = clean.charCodeAt(i);
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const offset = code - 0xAC00;
+          const cho = Math.floor(offset / 588);
+          const jung = Math.floor((offset % 588) / 28);
+          const jong = offset % 28;
+          out += CHO[cho] + JUNG[jung] + JONG[jong];
+        } else {
+          out += clean[i];
+        }
+      }
+      return out;
+    }
+
+    // 레벤슈타인 거리 기반 유사도 (0 ~ 1)
+    function levenshteinSim(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0 || n === 0) return 0;
+      const dp = new Array(n + 1);
+      for (let j = 0; j <= n; j++) dp[j] = j;
+      for (let i = 1; i <= m; i++) {
+        let prev = dp[0];
+        dp[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const temp = dp[j];
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+          prev = temp;
+        }
+      }
+      return 1 - dp[n] / Math.max(m, n);
+    }
+
+    // 입력 문장 전체 또는 끝부분(부분 일치)에서 원문과의 최고 자모 유사도(0~100) 산출
+    function calcJamoSimilarity(spokenText, targetText) {
+      const s = toJamo(spokenText);
+      const t = toJamo(targetText);
+      if (!s || !t) return 0;
+      if (s.length < 4) return 0;
+
+      // 1) 전체 비교
+      let best = levenshteinSim(s, t);
+
+      // 2) 앞부분이 잘렸거나 말이 길게 붙었을 때 끝부분/슬라이딩 윈도우 비교
+      if (s.length > t.length) {
+        const tail = s.slice(s.length - t.length);
+        best = Math.max(best, levenshteinSim(tail, t));
+      } else {
+        // 짧은 발음이 원문의 끝부분(예: 훔리함리 사바하 / 지기금지 원위대강)과 맞는지 비교
+        const winLen = Math.min(t.length, Math.max(8, Math.floor(s.length * 1.15)));
+        const tTail = t.slice(t.length - winLen);
+        best = Math.max(best, levenshteinSim(s, tTail));
+      }
+      return Math.round(best * 100);
     }
 
     function renderStages() {
@@ -388,13 +503,17 @@
     function updateUI() {
       const st = STAGES[stageIdx];
       chantTitle.textContent = st.title;
-      chantText.textContent = st.text;
+      chantText.textContent = st.type === "taeul"
+        ? srcTaeul.value
+        : st.type === "gido"
+          ? srcGido.value
+          : WAIT_GUIDE;
 
       if (st.type === "wait") {
         countNum.textContent = "대기";
         countGoal.textContent = "터치 시 태을 24독 시작";
         ringFg.style.strokeDashoffset = CIRC.toFixed(2);
-        statusPill.textContent = "중간 주문 자동 무시 중 · 태을주 감지 시 자동 시작";
+        statusPill.textContent = "중간 주문 무시 중 · 태을주 유사도 감지 시 시작";
       } else {
         const cur = counts[stageIdx];
         countNum.textContent = cur;
@@ -403,7 +522,7 @@
         ringFg.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
         statusPill.textContent = st.alarm
           ? "🔔 24독 완료 시 종소리 + 워치/앱 알람"
-          : (isListening ? "키워드 감지 중..." : "음성 인식 대기 중");
+          : (isListening ? "자모 유사도 감지 중..." : "음성 인식 대기 중");
       }
       renderStages();
     }
@@ -414,19 +533,16 @@
       setTimeout(() => toast.classList.remove("show"), 2600);
     }
 
-    function flashHitAndClear(matchedWord) {
+    function flashHitAndClear(score) {
       sttBox.classList.add("hit");
-      sttText.textContent = `감지됨: "${matchedWord}"`;
+      sttScore.textContent = `✓ ${score}% 통과 (+1)`;
+      simBarFill.style.width = "100%";
       setTimeout(() => {
         sttBox.classList.remove("hit");
+        sttScore.textContent = "유사도 0%";
+        simBarFill.style.width = "0%";
         sttText.textContent = isListening ? "다음 주문 듣는 중..." : "아직 입력 없음";
       }, 650);
-    }
-
-    function resetRecognitionBuffer() {
-      if (!recognition || !isListening) return;
-      ignoreUntilReset = true;
-      try { recognition.abort(); } catch (e) {}
     }
 
     function playBell(isFinal = false) {
@@ -483,39 +599,32 @@
       updateUI();
     }
 
-    function handleTranscript(text) {
-      if (ignoreUntilReset) return;
-      sttText.textContent = text;
-      const clean = text.replace(/\s+/g, "");
+    function evaluateLiveTranscript(fullText) {
+      // 이미 카운트한 앞부분 길이를 잘라내고 새로 들어온 글자만 검사
+      if (fullText.length < consumedLen) consumedLen = 0;
+      const freshText = fullText.slice(consumedLen).trim();
+      if (!freshText) return;
+
+      const st = STAGES[stageIdx];
+      const target = (st.type === "gido") ? srcGido.value : srcTaeul.value;
+      const score = calcJamoSimilarity(freshText, target);
+
+      sttText.textContent = freshText;
+      sttScore.textContent = `유사도 ${score}%`;
+      simBarFill.style.width = Math.min(100, score) + "%";
+
       const now = Date.now();
       if (now - lastCountTime < cooldownMs) return;
 
-      const st = STAGES[stageIdx];
-      const taeulKws = getKeywords(kwTaeulInput);
-      const gidoKws = getKeywords(kwGidoInput);
-
-      const matchedTaeul = taeulKws.find(kw => clean.includes(kw.replace(/\s+/g, "")));
-      const matchedGido = gidoKws.find(kw => clean.includes(kw.replace(/\s+/g, "")));
-
-      if (st.type === "taeul" && matchedTaeul) {
+      if (score >= thresholdPct) {
         lastCountTime = now;
+        consumedLen = fullText.length; // 현재 위치까지 비운 것으로 처리 (마이크 안 끊김)
         incrementCount();
-        flashHitAndClear(matchedTaeul);
-        resetRecognitionBuffer();
-      } else if (st.type === "gido" && matchedGido) {
-        lastCountTime = now;
-        incrementCount();
-        flashHitAndClear(matchedGido);
-        resetRecognitionBuffer();
-      } else if (st.type === "wait" && matchedTaeul) {
-        lastCountTime = now;
-        incrementCount();
-        flashHitAndClear(matchedTaeul);
-        resetRecognitionBuffer();
+        flashHitAndClear(score);
       }
     }
 
-    function createAndStartRecognition() {
+    function startRecognition() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         alert("이 환경은 음성 인식(STT)을 지원하지 않습니다.");
@@ -523,29 +632,22 @@
       }
       recognition = new SR();
       recognition.lang = "ko-KR";
-      // 한 문장 단위로 끊어서 받도록 false 설정 (이전 주문이 누적되지 않음)
-      recognition.continuous = false;
+      recognition.continuous = true;
       recognition.interimResults = true;
-
-      recognition.onstart = () => {
-        ignoreUntilReset = false;
-      };
+      consumedLen = 0;
 
       recognition.onresult = (event) => {
-        let liveText = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          liveText += event.results[i][0].transcript;
+        let fullText = "";
+        for (let i = 0; i < event.results.length; i++) {
+          fullText += event.results[i][0].transcript + " ";
         }
-        if (liveText.trim()) handleTranscript(liveText.trim());
+        evaluateLiveTranscript(fullText.trim());
       };
 
       recognition.onend = () => {
         if (isListening) {
-          setTimeout(() => {
-            if (!isListening) return;
-            ignoreUntilReset = false;
-            try { recognition.start(); } catch (e) {}
-          }, 80);
+          consumedLen = 0;
+          try { recognition.start(); } catch (e) {}
         }
       };
 
@@ -558,26 +660,24 @@
 
       try {
         recognition.start();
+        isListening = true;
+        btnMic.textContent = "음성 인식 정지";
+        sttText.textContent = "듣는 중...";
+        updateUI();
       } catch (e) {}
-    }
-
-    function startRecognition() {
-      isListening = true;
-      btnMic.textContent = "음성 인식 정지";
-      sttText.textContent = "듣는 중...";
-      updateUI();
-      createAndStartRecognition();
     }
 
     function stopRecognition() {
       isListening = false;
-      ignoreUntilReset = false;
+      consumedLen = 0;
       if (recognition) {
-        try { recognition.abort(); } catch (e) {}
+        try { recognition.stop(); } catch (e) {}
         recognition = null;
       }
       btnMic.textContent = "음성 인식 시작";
       sttText.textContent = "정지됨";
+      sttScore.textContent = "유사도 0%";
+      simBarFill.style.width = "0%";
       updateUI();
     }
 
@@ -604,7 +704,10 @@
     document.getElementById("btnReset").addEventListener("click", () => {
       counts = [0, 0, 0, 0, 0];
       stageIdx = 0;
+      consumedLen = 0;
       sttText.textContent = "아직 입력 없음";
+      sttScore.textContent = "유사도 0%";
+      simBarFill.style.width = "0%";
       updateUI();
       showToast("처음 단계로 초기화했습니다.");
     });
