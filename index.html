@@ -95,7 +95,6 @@
     }
     .swatch.active { border-color: var(--text); transform: scale(1.12); }
 
-    /* 5단계 시퀀스 */
     .stages {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -116,7 +115,6 @@
     .stage-btn.done { border-color: var(--ok); color: var(--ok); }
     .stage-btn.active.done { background: var(--ok); color: #fff; }
 
-    /* 메인 카운터 */
     .counter-box {
       display: flex;
       flex-direction: column;
@@ -154,18 +152,36 @@
       text-align: center;
     }
 
-    /* 실시간 STT 인식 로그 */
     .stt-box {
       width: 100%;
       margin-top: 12px;
       padding: 10px 12px;
       border-radius: 12px;
       background: var(--bg);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       font-size: 0.82rem;
+      transition: border-color 0.2s, background 0.2s;
     }
-    .stt-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; margin-bottom: 3px; }
-    .stt-text { min-height: 1.3em; color: var(--text); word-break: keep-all; }
+    .stt-box.hit {
+      border-color: var(--ok);
+      background: rgba(61, 122, 90, 0.12);
+    }
+    .stt-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .stt-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
+    .stt-badge {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--ok);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .stt-box.hit .stt-badge { opacity: 1; }
+    .stt-text { min-height: 1.3em; color: var(--text); word-break: keep-all; font-weight: 600; }
 
     .actions {
       display: grid;
@@ -182,12 +198,13 @@
     .btn-sub { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
 
     .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field label { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
     .field input[type="text"] {
       width: 100%; padding: 8px 10px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--bg); color: var(--text);
       font-size: 0.82rem;
     }
+    .field input[type="range"] { width: 100%; accent-color: var(--accent); }
 
     .toast {
       position: fixed; bottom: 24px; left: 50%;
@@ -207,7 +224,7 @@
       <div class="header">
         <div>
           <div class="title">태을주·기도주 24독</div>
-          <div class="subtitle">키워드 음성 인식 · 중간 주문 자동 무시</div>
+          <div class="subtitle">키워드 감지 시 즉시 비움 · 다음 주문 새로 인식</div>
         </div>
         <div class="top-controls">
           <button class="btn-sm" id="btnMode">다크 모드</button>
@@ -246,8 +263,11 @@
 
       <div class="status-pill" id="statusPill">음성 인식 대기 중</div>
 
-      <div class="stt-box">
-        <div class="stt-label">방금 인식된 말 (다른 주문은 무시됨)</div>
+      <div class="stt-box" id="sttBox">
+        <div class="stt-header">
+          <span class="stt-label">방금 인식된 말 (감지되면 즉시 초기화)</span>
+          <span class="stt-badge" id="sttBadge">✓ +1 감지!</span>
+        </div>
         <div class="stt-text" id="sttText">아직 입력 없음</div>
       </div>
 
@@ -260,11 +280,18 @@
 
     <div class="card">
       <div class="field">
-        <label>태을주 감지 키워드 (쉼표로 구분 · 오인식 단어 추가 가능)</label>
+        <label>
+          <span>재인식 대기 간격 (쿨다운)</span>
+          <span id="cooldownVal">1.2초</span>
+        </label>
+        <input type="range" id="cooldownRange" min="600" max="4000" step="200" value="1200" />
+      </div>
+      <div class="field">
+        <label>태을주 감지 키워드 (쉼표로 구분)</label>
         <input type="text" id="kwTaeul" value="사바하,사바,바하,훔리,함리,상원군,태을,태율,태울" />
       </div>
       <div class="field">
-        <label>기도주 감지 키워드 (쉼표로 구분 · 오인식 단어 추가 가능)</label>
+        <label>기도주 감지 키워드 (쉼표로 구분)</label>
         <input type="text" id="kwGido" value="원위대강,대강,지기금지,만사지,시천주,조화정,영세불망" />
       </div>
       <div style="display:flex; gap:8px;">
@@ -295,10 +322,11 @@
     let stageIdx = 0;
     let counts = [0, 0, 0, 0, 0];
     let lastCountTime = 0;
-    const COOLDOWN_MS = 2800;
+    let cooldownMs = parseInt(localStorage.getItem("dok24_cooldown") || "1200", 10);
 
     let recognition = null;
     let isListening = false;
+    let ignoreUntilReset = false;
     let wakeLock = null;
     let audioCtx = null;
 
@@ -309,12 +337,15 @@
     const countGoal = document.getElementById("countGoal");
     const ringFg = document.getElementById("ringFg");
     const statusPill = document.getElementById("statusPill");
+    const sttBox = document.getElementById("sttBox");
     const sttText = document.getElementById("sttText");
     const btnMic = document.getElementById("btnMic");
     const btnMode = document.getElementById("btnMode");
     const btnWake = document.getElementById("btnWake");
     const kwTaeulInput = document.getElementById("kwTaeul");
     const kwGidoInput = document.getElementById("kwGido");
+    const cooldownRange = document.getElementById("cooldownRange");
+    const cooldownVal = document.getElementById("cooldownVal");
     const toast = document.getElementById("toast");
 
     const savedMode = localStorage.getItem("dok24_mode") || "light";
@@ -324,9 +355,16 @@
     btnMode.textContent = savedMode === "dark" ? "라이트 모드" : "다크 모드";
     document.querySelectorAll(".swatch").forEach(el => el.classList.toggle("active", el.dataset.theme === savedTheme));
 
+    cooldownRange.value = cooldownMs;
+    cooldownVal.textContent = (cooldownMs / 1000).toFixed(1) + "초";
+    cooldownRange.addEventListener("input", () => {
+      cooldownMs = parseInt(cooldownRange.value, 10);
+      cooldownVal.textContent = (cooldownMs / 1000).toFixed(1) + "초";
+      localStorage.setItem("dok24_cooldown", String(cooldownMs));
+    });
+
     if (localStorage.getItem("dok24_kw_taeul")) kwTaeulInput.value = localStorage.getItem("dok24_kw_taeul");
     if (localStorage.getItem("dok24_kw_gido")) kwGidoInput.value = localStorage.getItem("dok24_kw_gido");
-
     kwTaeulInput.addEventListener("change", () => localStorage.setItem("dok24_kw_taeul", kwTaeulInput.value));
     kwGidoInput.addEventListener("change", () => localStorage.setItem("dok24_kw_gido", kwGidoInput.value));
 
@@ -373,7 +411,22 @@
     function showToast(msg) {
       toast.textContent = msg;
       toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 2800);
+      setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function flashHitAndClear(matchedWord) {
+      sttBox.classList.add("hit");
+      sttText.textContent = `감지됨: "${matchedWord}"`;
+      setTimeout(() => {
+        sttBox.classList.remove("hit");
+        sttText.textContent = isListening ? "다음 주문 듣는 중..." : "아직 입력 없음";
+      }, 650);
+    }
+
+    function resetRecognitionBuffer() {
+      if (!recognition || !isListening) return;
+      ignoreUntilReset = true;
+      try { recognition.abort(); } catch (e) {}
     }
 
     function playBell(isFinal = false) {
@@ -394,7 +447,6 @@
       });
       if (navigator.vibrate) navigator.vibrate(isFinal ? [250, 120, 250, 120, 350] : [200, 100, 250]);
 
-      // 코드어시스트 안드로이드 앱(WebView) 알림 + 스마트워치 미러링 호출
       if (window.AndroidBridge && window.AndroidBridge.sendAlarm) {
         const msg = isFinal
           ? "기도주 24독 완료! 전체 기도를 마쳤습니다."
@@ -426,56 +478,74 @@
         }
         if (stageIdx < STAGES.length - 1) stageIdx += 1;
       } else {
-        if (navigator.vibrate) navigator.vibrate(20);
+        if (navigator.vibrate) navigator.vibrate(25);
       }
       updateUI();
     }
 
     function handleTranscript(text) {
+      if (ignoreUntilReset) return;
       sttText.textContent = text;
       const clean = text.replace(/\s+/g, "");
       const now = Date.now();
-      if (now - lastCountTime < COOLDOWN_MS) return;
+      if (now - lastCountTime < cooldownMs) return;
 
       const st = STAGES[stageIdx];
       const taeulKws = getKeywords(kwTaeulInput);
       const gidoKws = getKeywords(kwGidoInput);
 
-      const hasTaeul = taeulKws.some(kw => clean.includes(kw.replace(/\s+/g, "")));
-      const hasGido = gidoKws.some(kw => clean.includes(kw.replace(/\s+/g, "")));
+      const matchedTaeul = taeulKws.find(kw => clean.includes(kw.replace(/\s+/g, "")));
+      const matchedGido = gidoKws.find(kw => clean.includes(kw.replace(/\s+/g, "")));
 
-      if (st.type === "taeul" && hasTaeul) {
+      if (st.type === "taeul" && matchedTaeul) {
         lastCountTime = now;
         incrementCount();
-      } else if (st.type === "gido" && hasGido) {
+        flashHitAndClear(matchedTaeul);
+        resetRecognitionBuffer();
+      } else if (st.type === "gido" && matchedGido) {
         lastCountTime = now;
         incrementCount();
-      } else if (st.type === "wait" && hasTaeul) {
+        flashHitAndClear(matchedGido);
+        resetRecognitionBuffer();
+      } else if (st.type === "wait" && matchedTaeul) {
         lastCountTime = now;
         incrementCount();
+        flashHitAndClear(matchedTaeul);
+        resetRecognitionBuffer();
       }
     }
 
-    function startRecognition() {
+    function createAndStartRecognition() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        alert("이 환경은 음성 인식(STT)을 지원하지 않습니다. 크롬 또는 최신 웹뷰를 사용해 주세요.");
+        alert("이 환경은 음성 인식(STT)을 지원하지 않습니다.");
         return;
       }
       recognition = new SR();
       recognition.lang = "ko-KR";
-      recognition.continuous = true;
+      // 한 문장 단위로 끊어서 받도록 false 설정 (이전 주문이 누적되지 않음)
+      recognition.continuous = false;
       recognition.interimResults = true;
 
+      recognition.onstart = () => {
+        ignoreUntilReset = false;
+      };
+
       recognition.onresult = (event) => {
-        const res = event.results[event.results.length - 1];
-        const transcript = res[0].transcript;
-        handleTranscript(transcript);
+        let liveText = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          liveText += event.results[i][0].transcript;
+        }
+        if (liveText.trim()) handleTranscript(liveText.trim());
       };
 
       recognition.onend = () => {
         if (isListening) {
-          try { recognition.start(); } catch (e) {}
+          setTimeout(() => {
+            if (!isListening) return;
+            ignoreUntilReset = false;
+            try { recognition.start(); } catch (e) {}
+          }, 80);
         }
       };
 
@@ -488,19 +558,26 @@
 
       try {
         recognition.start();
-        isListening = true;
-        btnMic.textContent = "음성 인식 정지";
-        updateUI();
       } catch (e) {}
+    }
+
+    function startRecognition() {
+      isListening = true;
+      btnMic.textContent = "음성 인식 정지";
+      sttText.textContent = "듣는 중...";
+      updateUI();
+      createAndStartRecognition();
     }
 
     function stopRecognition() {
       isListening = false;
+      ignoreUntilReset = false;
       if (recognition) {
-        try { recognition.stop(); } catch (e) {}
+        try { recognition.abort(); } catch (e) {}
         recognition = null;
       }
       btnMic.textContent = "음성 인식 시작";
+      sttText.textContent = "정지됨";
       updateUI();
     }
 
@@ -527,6 +604,7 @@
     document.getElementById("btnReset").addEventListener("click", () => {
       counts = [0, 0, 0, 0, 0];
       stageIdx = 0;
+      sttText.textContent = "아직 입력 없음";
       updateUI();
       showToast("처음 단계로 초기화했습니다.");
     });
