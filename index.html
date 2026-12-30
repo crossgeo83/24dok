@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>태을주·기도주 24독 (키워드 감지)</title>
+  <style>
+    :root {
+      --bg: #f8f6f0;
+      --surface: #ffffff;
+      --text: #222222;
+      --muted: #6b6b6b;
+      --border: #e5e0d5;
+      --accent: #2c6e91;
+      --accent-soft: rgba(44, 110, 145, 0.12);
+      --wait: #8a6d3b;
+      --ok: #3d7a5a;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    [data-mode="dark"] {
+      --bg: #181a1f;
+      --surface: #22252c;
+      --text: #f1f1f1;
+      --muted: #9aa0aa;
+      --border: #333742;
+      --accent-soft: rgba(255, 255, 255, 0.1);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="ivory"]   { --accent: #8c7a5b; }
+    [data-theme="charcoal"]{ --accent: #4a505c; }
+    [data-theme="sea"]     { --accent: #2c6e91; }
+    [data-theme="sunset"]  { --accent: #c95a42; }
+    [data-theme="sun"]     { --accent: #d49b27; }
+    [data-theme="green"]   { --accent: #3d7a5a; }
+    [data-theme="purple"]  { --accent: #6c5091; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .title { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .top-controls { display: flex; gap: 6px; }
+    .btn-sm {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .palette { display: flex; gap: 7px; margin-top: 10px; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: var(--text); transform: scale(1.12); }
+
+    /* 5단계 시퀀스 */
+    .stages {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .stage-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 2px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .stage-btn .s-name { font-size: 0.72rem; font-weight: 700; display: block; }
+    .stage-btn .s-goal { font-size: 0.68rem; margin-top: 2px; display: block; }
+    .stage-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .stage-btn.done { border-color: var(--ok); color: var(--ok); }
+    .stage-btn.active.done { background: var(--ok); color: #fff; }
+
+    /* 메인 카운터 */
+    .counter-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 22px 16px 18px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chant-title { font-size: 1.15rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
+    .chant-text { font-size: 0.84rem; color: var(--muted); text-align: center; margin-bottom: 14px; word-break: keep-all; }
+
+    .ring-wrap {
+      position: relative;
+      width: 204px; height: 204px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: var(--border); stroke-width: 12; }
+    .ring-fg {
+      fill: none; stroke: var(--accent); stroke-width: 12;
+      stroke-linecap: round; transition: stroke-dashoffset 0.25s ease;
+    }
+    .count-text { text-align: center; z-index: 1; }
+    .count-num { font-size: 3.8rem; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .count-goal { font-size: 0.92rem; color: var(--muted); margin-top: 5px; font-weight: 600; }
+
+    .status-pill {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* 실시간 STT 인식 로그 */
+    .stt-box {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .stt-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; margin-bottom: 3px; }
+    .stt-text { min-height: 1.3em; color: var(--text); word-break: keep-all; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1.6fr 0.8fr 0.9fr;
+      gap: 8px;
+      margin-top: 14px;
+      width: 100%;
+    }
+    .btn {
+      border: none; border-radius: 12px; padding: 13px 10px;
+      font-size: 0.92rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-sub { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field input[type="text"] {
+      width: 100%; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 0.82rem;
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--accent); color: #fff;
+      padding: 12px 22px; border-radius: 999px;
+      font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      opacity: 0; pointer-events: none; transition: all 0.25s;
+      z-index: 99; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body data-mode="light" data-theme="sea">
+  <div class="app">
+    <div class="card">
+      <div class="header">
+        <div>
+          <div class="title">태을주·기도주 24독</div>
+          <div class="subtitle">키워드 음성 인식 · 중간 주문 자동 무시</div>
+        </div>
+        <div class="top-controls">
+          <button class="btn-sm" id="btnMode">다크 모드</button>
+          <button class="btn-sm" id="btnWake">화면 유지 OFF</button>
+        </div>
+      </div>
+      <div class="palette" id="palette">
+        <button class="swatch" data-theme="ivory" style="background:#8c7a5b" title="아이보리"></button>
+        <button class="swatch" data-theme="charcoal" style="background:#4a505c" title="차콜"></button>
+        <button class="swatch active" data-theme="sea" style="background:#2c6e91" title="바다청색"></button>
+        <button class="swatch" data-theme="sunset" style="background:#c95a42" title="노을 적색"></button>
+        <button class="swatch" data-theme="sun" style="background:#d49b27" title="태양 황색"></button>
+        <button class="swatch" data-theme="green" style="background:#3d7a5a" title="초록색"></button>
+        <button class="swatch" data-theme="purple" style="background:#6c5091" title="보라색"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stages" id="stages"></div>
+    </div>
+
+    <div class="card counter-box" id="tapArea">
+      <div class="chant-title" id="chantTitle">1단계 · 초반 태을주</div>
+      <div class="chant-text" id="chantText">태을천 상원군 훔리치야도래 훔리함리 사바하</div>
+
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 220 220">
+          <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+          <circle class="ring-fg" id="ringFg" cx="110" cy="110" r="96" stroke-dasharray="603.19" stroke-dashoffset="603.19"></circle>
+        </svg>
+        <div class="count-text">
+          <div class="count-num" id="countNum">0</div>
+          <div class="count-goal" id="countGoal">/ 4독 (터치 시 +1)</div>
+        </div>
+      </div>
+
+      <div class="status-pill" id="statusPill">음성 인식 대기 중</div>
+
+      <div class="stt-box">
+        <div class="stt-label">방금 인식된 말 (다른 주문은 무시됨)</div>
+        <div class="stt-text" id="sttText">아직 입력 없음</div>
+      </div>
+
+      <div class="actions" onclick="event.stopPropagation()">
+        <button class="btn btn-primary" id="btnMic">음성 인식 시작</button>
+        <button class="btn btn-sub" id="btnMinus">-1</button>
+        <button class="btn btn-sub" id="btnReset">처음부터</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>태을주 감지 키워드 (쉼표로 구분 · 오인식 단어 추가 가능)</label>
+        <input type="text" id="kwTaeul" value="사바하,사바,바하,훔리,함리,상원군,태을,태율,태울" />
+      </div>
+      <div class="field">
+        <label>기도주 감지 키워드 (쉼표로 구분 · 오인식 단어 추가 가능)</label>
+        <input type="text" id="kwGido" value="원위대강,대강,지기금지,만사지,시천주,조화정,영세불망" />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sub" id="btnTestAlarm" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">24독 알람 테스트</button>
+        <button class="btn-sub" id="btnSkipNext" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">다음 단계로</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">알림</div>
+
+  <script>
+    const CIRC = 2 * Math.PI * 96;
+    const CHANT_TEXT = {
+      taeul: "태을천 상원군 훔리치야도래 훔리함리 사바하",
+      gido: "시천주 조화정 영세불망 만사지 지기금지 원위대강",
+      wait: "중간 주문은 카운트하지 않습니다. 태을주 키워드가 다시 들리면 4단계(24독)로 자동 진입합니다."
+    };
+
+    const STAGES = [
+      { id: 0, type: "taeul", short: "초반 태을", title: "1단계 · 초반 태을주", text: CHANT_TEXT.taeul, goal: 4, alarm: false },
+      { id: 1, type: "gido",  short: "초반 기도", title: "2단계 · 초반 기도주", text: CHANT_TEXT.gido,  goal: 4, alarm: false },
+      { id: 2, type: "wait",  short: "중간 대기", title: "3단계 · 중간 기도 (대기)", text: CHANT_TEXT.wait, goal: 0, alarm: false },
+      { id: 3, type: "taeul", short: "태을 24",  title: "4단계 · 태을주 24독", text: CHANT_TEXT.taeul, goal: 24, alarm: true },
+      { id: 4, type: "gido",  short: "기도 24",  title: "5단계 · 기도주 24독", text: CHANT_TEXT.gido,  goal: 24, alarm: true }
+    ];
+
+    let stageIdx = 0;
+    let counts = [0, 0, 0, 0, 0];
+    let lastCountTime = 0;
+    const COOLDOWN_MS = 2800;
+
+    let recognition = null;
+    let isListening = false;
+    let wakeLock = null;
+    let audioCtx = null;
+
+    const stagesEl = document.getElementById("stages");
+    const chantTitle = document.getElementById("chantTitle");
+    const chantText = document.getElementById("chantText");
+    const countNum = document.getElementById("countNum");
+    const countGoal = document.getElementById("countGoal");
+    const ringFg = document.getElementById("ringFg");
+    const statusPill = document.getElementById("statusPill");
+    const sttText = document.getElementById("sttText");
+    const btnMic = document.getElementById("btnMic");
+    const btnMode = document.getElementById("btnMode");
+    const btnWake = document.getElementById("btnWake");
+    const kwTaeulInput = document.getElementById("kwTaeul");
+    const kwGidoInput = document.getElementById("kwGido");
+    const toast = document.getElementById("toast");
+
+    const savedMode = localStorage.getItem("dok24_mode") || "light";
+    const savedTheme = localStorage.getItem("dok24_theme") || "sea";
+    document.body.dataset.mode = savedMode;
+    document.body.dataset.theme = savedTheme;
+    btnMode.textContent = savedMode === "dark" ? "라이트 모드" : "다크 모드";
+    document.querySelectorAll(".swatch").forEach(el => el.classList.toggle("active", el.dataset.theme === savedTheme));
+
+    if (localStorage.getItem("dok24_kw_taeul")) kwTaeulInput.value = localStorage.getItem("dok24_kw_taeul");
+    if (localStorage.getItem("dok24_kw_gido")) kwGidoInput.value = localStorage.getItem("dok24_kw_gido");
+
+    kwTaeulInput.addEventListener("change", () => localStorage.setItem("dok24_kw_taeul", kwTaeulInput.value));
+    kwGidoInput.addEventListener("change", () => localStorage.setItem("dok24_kw_gido", kwGidoInput.value));
+
+    function getKeywords(inputEl) {
+      return inputEl.value.split(",").map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderStages() {
+      stagesEl.innerHTML = "";
+      STAGES.forEach((st, i) => {
+        const b = document.createElement("button");
+        const isDone = st.goal > 0 && counts[i] >= st.goal;
+        b.className = "stage-btn" + (i === stageIdx ? " active" : "") + (isDone ? " done" : "");
+        const goalLabel = st.type === "wait" ? "무시" : `${counts[i]}/${st.goal}`;
+        b.innerHTML = `<span class="s-name">${st.short}${st.alarm ? "🔔" : ""}</span><span class="s-goal">${goalLabel}</span>`;
+        b.onclick = () => { stageIdx = i; updateUI(); };
+        stagesEl.appendChild(b);
+      });
+    }
+
+    function updateUI() {
+      const st = STAGES[stageIdx];
+      chantTitle.textContent = st.title;
+      chantText.textContent = st.text;
+
+      if (st.type === "wait") {
+        countNum.textContent = "대기";
+        countGoal.textContent = "터치 시 태을 24독 시작";
+        ringFg.style.strokeDashoffset = CIRC.toFixed(2);
+        statusPill.textContent = "중간 주문 자동 무시 중 · 태을주 감지 시 자동 시작";
+      } else {
+        const cur = counts[stageIdx];
+        countNum.textContent = cur;
+        countGoal.textContent = `/ ${st.goal}독 (터치 시 +1)`;
+        const ratio = Math.min(1, cur / st.goal);
+        ringFg.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
+        statusPill.textContent = st.alarm
+          ? "🔔 24독 완료 시 종소리 + 워치/앱 알람"
+          : (isListening ? "키워드 감지 중..." : "음성 인식 대기 중");
+      }
+      renderStages();
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2800);
+    }
+
+    function playBell(isFinal = false) {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = ctx.currentTime;
+      const freqs = isFinal ? [528, 660, 1056] : [528, 1056];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now);
+        gain.gain.setValueAtTime(idx === 0 ? 0.3 : 0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 2.7);
+      });
+      if (navigator.vibrate) navigator.vibrate(isFinal ? [250, 120, 250, 120, 350] : [200, 100, 250]);
+
+      // 코드어시스트 안드로이드 앱(WebView) 알림 + 스마트워치 미러링 호출
+      if (window.AndroidBridge && window.AndroidBridge.sendAlarm) {
+        const msg = isFinal
+          ? "기도주 24독 완료! 전체 기도를 마쳤습니다."
+          : "태을주 24독 완료! 기도주 24독을 시작합니다.";
+        window.AndroidBridge.sendAlarm("24독 알림", msg);
+      }
+    }
+
+    function incrementCount() {
+      const st = STAGES[stageIdx];
+      if (st.type === "wait") {
+        stageIdx = 3;
+        counts[3] = 1;
+        lastCountTime = Date.now();
+        showToast("태을주 24독 시작! (1독)");
+        updateUI();
+        return;
+      }
+
+      counts[stageIdx] += 1;
+      if (counts[stageIdx] >= st.goal) {
+        if (st.alarm) {
+          const isFinal = stageIdx === STAGES.length - 1;
+          playBell(isFinal);
+          showToast(isFinal ? "기도주 24독 완료! 전체 기도를 마쳤습니다." : "태을주 24독 완료! 기도주 24독 시작");
+        } else {
+          if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+          showToast(`${st.short} ${st.goal}독 완료 → 다음 단계`);
+        }
+        if (stageIdx < STAGES.length - 1) stageIdx += 1;
+      } else {
+        if (navigator.vibrate) navigator.vibrate(20);
+      }
+      updateUI();
+    }
+
+    function handleTranscript(text) {
+      sttText.textContent = text;
+      const clean = text.replace(/\s+/g, "");
+      const now = Date.now();
+      if (now - lastCountTime < COOLDOWN_MS) return;
+
+      const st = STAGES[stageIdx];
+      const taeulKws = getKeywords(kwTaeulInput);
+      const gidoKws = getKeywords(kwGidoInput);
+
+      const hasTaeul = taeulKws.some(kw => clean.includes(kw.replace(/\s+/g, "")));
+      const hasGido = gidoKws.some(kw => clean.includes(kw.replace(/\s+/g, "")));
+
+      if (st.type === "taeul" && hasTaeul) {
+        lastCountTime = now;
+        incrementCount();
+      } else if (st.type === "gido" && hasGido) {
+        lastCountTime = now;
+        incrementCount();
+      } else if (st.type === "wait" && hasTaeul) {
+        lastCountTime = now;
+        incrementCount();
+      }
+    }
+
+    function startRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert("이 환경은 음성 인식(STT)을 지원하지 않습니다. 크롬 또는 최신 웹뷰를 사용해 주세요.");
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "ko-KR";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = (event) => {
+        const res = event.results[event.results.length - 1];
+        const transcript = res[0].transcript;
+        handleTranscript(transcript);
+      };
+
+      recognition.onend = () => {
+        if (isListening) {
+          try { recognition.start(); } catch (e) {}
+        }
+      };
+
+      recognition.onerror = (e) => {
+        if (e.error === "not-allowed") {
+          stopRecognition();
+          alert("마이크 권한을 허용해 주세요.");
+        }
+      };
+
+      try {
+        recognition.start();
+        isListening = true;
+        btnMic.textContent = "음성 인식 정지";
+        updateUI();
+      } catch (e) {}
+    }
+
+    function stopRecognition() {
+      isListening = false;
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+        recognition = null;
+      }
+      btnMic.textContent = "음성 인식 시작";
+      updateUI();
+    }
+
+    async function toggleWakeLock() {
+      if (!("wakeLock" in navigator)) return alert("이 브라우저는 화면 유지 기능을 지원하지 않습니다.");
+      if (wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+        btnWake.textContent = "화면 유지 OFF";
+      } else {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          btnWake.textContent = "화면 유지 ON";
+        } catch (e) {}
+      }
+    }
+
+    document.getElementById("tapArea").addEventListener("click", incrementCount);
+    btnMic.addEventListener("click", () => isListening ? stopRecognition() : startRecognition());
+    document.getElementById("btnMinus").addEventListener("click", () => {
+      if (counts[stageIdx] > 0) counts[stageIdx] -= 1;
+      updateUI();
+    });
+    document.getElementById("btnReset").addEventListener("click", () => {
+      counts = [0, 0, 0, 0, 0];
+      stageIdx = 0;
+      updateUI();
+      showToast("처음 단계로 초기화했습니다.");
+    });
+    document.getElementById("btnTestAlarm").addEventListener("click", () => playBell(false));
+    document.getElementById("btnSkipNext").addEventListener("click", () => {
+      if (stageIdx < STAGES.length - 1) stageIdx += 1;
+      updateUI();
+    });
+    btnMode.addEventListener("click", () => {
+      const next = document.body.dataset.mode === "dark" ? "light" : "dark";
+      document.body.dataset.mode = next;
+      localStorage.setItem("dok24_mode", next);
+      btnMode.textContent = next === "dark" ? "라이트 모드" : "다크 모드";
+    });
+    btnWake.addEventListener("click", toggleWakeLock);
+    document.querySelectorAll(".swatch").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const theme = btn.dataset.theme;
+        document.body.dataset.theme = theme;
+        localStorage.setItem("dok24_theme", theme);
+        document.querySelectorAll(".swatch").forEach(el => el.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
