@@ -348,7 +348,7 @@
           </div>
           <div>
             <div class="title">태을주·기도주 24독</div>
-            <div class="subtitle">핸즈프리 · 목표 독수 설정 및 예고 신호</div>
+            <div class="subtitle">핸즈프리 · 1초 자동 재시동 워치독 적용</div>
           </div>
         </div>
         <div class="top-controls">
@@ -457,6 +457,7 @@
     const CIRC = 2 * Math.PI * 96;
     const MAX_PROFILES = 8;
     const EXPIRE_DAYS = 30;
+    const WATCHDOG_TIMEOUT_MS = 1000; // 1초 무응답 시 자동 재시동
     const STORE_KEY_T = "dok24_profiles_taeul_v2";
     const STORE_KEY_G = "dok24_profiles_gido_v2";
 
@@ -506,6 +507,9 @@
 
     let recognition = null;
     let isListening = false;
+    let lastSpeechTime = 0;
+    let watchdogTimer = null;
+    let isRestarting = false;
     let wakeLock = null;
     let keepScreenOn = true;
 
@@ -864,7 +868,6 @@
       setTimeout(() => sttBox.classList.remove("hit"), 550);
     }
 
-    // 마지막 1독 예고 신호 (맑은 단음 종소리 1회 + 짧은 진동)
     function playPreviewChime() {
       const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const now = ctx.currentTime;
@@ -943,7 +946,6 @@
       counts[stageIdx] += 1;
       const st = stages[stageIdx];
 
-      // 기도주 마지막 1독 전 (예: 23독) 예고 신호
       if (st.type === "count_gido" && st.goal > 1 && counts[stageIdx] === st.goal - 1) {
         playPreviewChime();
         showToast(`${counts[stageIdx]}독 완료! 마지막 1독 길게 빼세요`);
@@ -1040,16 +1042,51 @@
       }
     }
 
-    function startRecognition() {
-      releaseMicStream();
+    // --- 1초 무응답 자동 재시동 워치독 ---
+    function startWatchdog() {
+      stopWatchdog();
+      watchdogTimer = setInterval(() => {
+        if (!isListening || isRestarting) return;
+        if (Date.now() - lastSpeechTime >= WATCHDOG_TIMEOUT_MS) {
+          restartRecognitionQuietly();
+        }
+      }, 500);
+    }
+
+    function stopWatchdog() {
+      if (watchdogTimer) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
+      }
+    }
+
+    function restartRecognitionQuietly() {
+      if (!isListening || isRestarting) return;
+      isRestarting = true;
+      try {
+        if (recognition) {
+          recognition.onend = null;
+          recognition.stop();
+        }
+      } catch (e) {}
+      setTimeout(() => {
+        isRestarting = false;
+        if (!isListening) return;
+        lastSpeechTime = Date.now();
+        initRecognitionInstance();
+      }, 150);
+    }
+
+    function initRecognitionInstance() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { alert("이 환경은 음성 인식(STT)을 지원하지 않습니다."); return; }
+      if (!SR) { alert("이 환경은 음성 인식(STT)을 지원하지 않습니다."); return false; }
       recognition = new SR();
       recognition.lang = "ko-KR";
       recognition.continuous = true;
       recognition.interimResults = true;
 
       recognition.onresult = (event) => {
+        lastSpeechTime = Date.now();
         let latest = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           latest += event.results[i][0].transcript + " ";
@@ -1057,7 +1094,17 @@
         if (latest.trim()) handleSpeech(latest.trim());
       };
 
-      recognition.onend = () => { if (isListening) { try { recognition.start(); } catch (e) {} } };
+      recognition.onend = () => {
+        if (isListening && !isRestarting) {
+          setTimeout(() => {
+            if (isListening && !isRestarting) {
+              lastSpeechTime = Date.now();
+              try { recognition.start(); } catch (e) {}
+            }
+          }, 150);
+        }
+      };
+
       recognition.onerror = (e) => {
         if (e.error === "not-allowed") {
           stopRecognition();
@@ -1067,19 +1114,37 @@
 
       try {
         recognition.start();
-        isListening = true;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function startRecognition() {
+      releaseMicStream();
+      lastSpeechTime = Date.now();
+      isListening = true;
+      if (initRecognitionInstance()) {
         btnMic.textContent = "음성 인식 정지";
         sttText.textContent = "듣는 중...";
         if (keepScreenOn) applyKeepScreenOn(true);
         if (stageIdx === 1) startGidoWatcher();
+        startWatchdog();
         updateUI();
-      } catch (e) {}
+      } else {
+        isListening = false;
+      }
     }
 
     function stopRecognition() {
       isListening = false;
+      isRestarting = false;
+      stopWatchdog();
       if (gidoWatchTimer) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; }
-      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+      if (recognition) {
+        try { recognition.onend = null; recognition.stop(); } catch (e) {}
+        recognition = null;
+      }
       btnMic.textContent = "음성 인식 시작";
       sttText.textContent = "정지됨";
       sttScore.textContent = "대기";
