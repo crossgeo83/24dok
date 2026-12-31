@@ -417,7 +417,7 @@
 
     const STAGES = [
       { id: 0, type: "calib_taeul", short: "태을 학습", title: "1단계 · 태을주 자동 학습 (4독)", desc: "평소대로 태을주 4독 후 기도주를 시작하면 자동으로 넘어갑니다.", goal: 0, alarm: false },
-      { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 중간 기도로 넘어가면(약 12초 무감지) 자동 전환됩니다.", goal: 0, alarm: false },
+      { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 다른 주문의 첫 단어가 들리면 즉시 대기 단계로 넘어갑니다.", goal: 0, alarm: false },
       { id: 2, type: "wait",        short: "중간 대기", title: "3단계 · 중간 기도 (대기)", desc: "중간 주문은 무시합니다. 저장된 태을주 패턴이 감지되면 24독을 시작합니다.", goal: 0, alarm: false },
       { id: 3, type: "count_taeul", short: "태을 24",  title: "4단계 · 태을주 24독", desc: "태을천 상원군 훔리치야도래 훔리함리 사바하", goal: 24, alarm: true },
       { id: 4, type: "count_gido",  short: "기도 24",  title: "5단계 · 기도주 24독", desc: "시천주 조화정 영세불망 만사지 지기금지 원위대강", goal: 24, alarm: true }
@@ -432,6 +432,7 @@
     let taeulStartTime = 0;
     let gidoStartTime = 0;
     let lastGidoHitTime = 0;
+    let gidoHitCount = 0;
     let taeulLog = [];
     let gidoLog = [];
     let gidoWatchTimer = null;
@@ -441,12 +442,11 @@
     let activeCooldownT = 1800;
     let activeCooldownG = 1800;
 
-    // 1독 녹음 전용 오디오 분석기 (SpeechRecognition과 마이크 충돌 방지)
     let audioCtx = null;
     let analyser = null;
     let micStream = null;
     let sampleTimer = null;
-    let manualRecTarget = null; // 'taeul' | 'gido' | null
+    let manualRecTarget = null;
     let manualRecBuf = [];
     let manualRecStart = 0;
 
@@ -479,7 +479,6 @@
     const audioThVal = document.getElementById("audioThVal");
     const toast = document.getElementById("toast");
 
-    // --- 테마/초기 설정 ---
     const savedMode = localStorage.getItem("dok24_mode") || "light";
     const savedTheme = localStorage.getItem("dok24_theme") || "sea";
     document.body.dataset.mode = savedMode;
@@ -503,7 +502,6 @@
       localStorage.setItem("dok24_th_audio", String(audioThPct));
     });
 
-    // --- 화면 유지 ---
     async function applyKeepScreenOn(enable) {
       keepScreenOn = enable;
       btnWake.textContent = enable ? "화면 유지 ON" : "화면 유지 OFF";
@@ -526,7 +524,6 @@
       if (document.visibilityState === "visible" && keepScreenOn) applyKeepScreenOn(true);
     });
 
-    // --- 프로필 저장/청소 ---
     function todayStr() { return new Date().toISOString().slice(0, 10); }
     function daysAgo(dateStr) {
       const d = new Date(dateStr);
@@ -608,7 +605,6 @@
       return loadAndCleanProfiles(key);
     }
 
-    // --- 마이크 스트림 열고 닫기 (충돌 방지) ---
     function releaseMicStream() {
       if (sampleTimer) { clearInterval(sampleTimer); sampleTimer = null; }
       if (micStream) {
@@ -654,7 +650,6 @@
       }
     }
 
-    // --- 한글 자모 분리 및 키워드 유사도 ---
     const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
     const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
     const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
@@ -729,7 +724,6 @@
       return [...new Set([...extra, ...base])];
     }
 
-    // --- UI ---
     function updateCalibInfo() {
       const tBase = profilesT.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
       const gBase = profilesG.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
@@ -760,11 +754,11 @@
       chantText.textContent = st.desc;
 
       if (st.goal === 0) {
-        countNum.textContent = st.type === "wait" ? "대기" : "학습";
-        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : "키워드 자동 수집";
+        countNum.textContent = st.type === "wait" ? "대기" : (st.type === "calib_gido" ? `${gidoHitCount}/4` : "학습");
+        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : (st.type === "calib_gido" ? "다른 단어 시 자동 완료" : "키워드 자동 수집");
         ringFg.style.strokeDashoffset = CIRC.toFixed(2);
         statusPill.textContent = isListening
-          ? (st.type === "calib_taeul" ? "기도주 시작어가 들리면 2단계로 자동 전환" : st.type === "calib_gido" ? "중간 기도로 넘어가면 3단계로 자동 전환" : "태을주 패턴 대기 중")
+          ? (st.type === "calib_taeul" ? "기도주 시작어가 들리면 2단계로 자동 전환" : st.type === "calib_gido" ? "기도주 4회 후 다른 주문이 들리면 즉시 전환" : "태을주 패턴 대기 중")
           : "음성 인식 시작 후 손을 모으고 기도하세요";
       } else {
         const cur = counts[stageIdx];
@@ -811,11 +805,14 @@
 
     function finishTaeulCalibration() {
       const kw = extractRepeatedPatterns(taeulLog);
-      const cd = taeulStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - taeulStartTime) / 4) * 0.6))) : 1800;
+      const baseT = profilesT.find(p => p.isBase);
+      const cd = baseT && baseT.cooldownMs ? baseT.cooldownMs : (taeulStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - taeulStartTime) / 4) * 0.6))) : 1800);
       activeCooldownT = cd;
       if (kw.length) profilesT = upsertProfile(STORE_KEY_T, profilesT, kw, [], cd, false);
       gidoStartTime = Date.now();
       lastGidoHitTime = Date.now();
+      gidoHitCount = 1; // 기도주 시작어가 이미 들렸으므로 1회 시작
+      gidoLog = [];
       stageIdx = 1;
       showToast("태을주 학습 완료 → 기도주 학습 시작");
       updateUI();
@@ -825,7 +822,8 @@
     function finishGidoCalibration() {
       if (gidoWatchTimer) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; }
       const kw = extractRepeatedPatterns(gidoLog);
-      const cd = gidoStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - gidoStartTime) / 4) * 0.6))) : 1800;
+      const baseG = profilesG.find(p => p.isBase);
+      const cd = baseG && baseG.cooldownMs ? baseG.cooldownMs : (gidoStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - gidoStartTime) / 4) * 0.6))) : 1800);
       activeCooldownG = cd;
       if (kw.length) profilesG = upsertProfile(STORE_KEY_G, profilesG, kw, [], cd, false);
       stageIdx = 2;
@@ -837,7 +835,8 @@
       if (gidoWatchTimer) clearInterval(gidoWatchTimer);
       gidoWatchTimer = setInterval(() => {
         if (stageIdx !== 1 || !isListening) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; return; }
-        if (Date.now() - lastGidoHitTime > 12000 && gidoLog.length > 0) finishGidoCalibration();
+        // 보조 안전망: 4회 이상 감지 후 6초간 무응답이면 자동 마감
+        if (gidoHitCount >= 4 && Date.now() - lastGidoHitTime > 6000) finishGidoCalibration();
       }, 1000);
     }
 
@@ -877,11 +876,28 @@
       }
 
       if (st.type === "calib_gido") {
-        gidoLog.push(tail);
-        const gHit = findBest(tail, BASE_GIDO);
+        const gHit = findBest(tail, getAllKeywords(profilesG, BASE_GIDO));
         sttLabel.textContent = "기도주 키워드 학습 중";
-        sttScore.textContent = `기도 일치 ${gHit.score}%`;
-        if (gHit.score >= thresholdPct - 10) lastGidoHitTime = now;
+        sttScore.textContent = `기도 ${gidoHitCount}/4 · 일치 ${gHit.score}%`;
+
+        // 기도주와 일치하면 카운트(쿨다운 반영) 및 로그 누적
+        if (gHit.score >= thresholdPct - 10) {
+          gidoLog.push(tail);
+          const baseG = profilesG.find(p => p.isBase);
+          const minGap = baseG && baseG.cooldownMs ? baseG.cooldownMs : 1500;
+          if (now - lastGidoHitTime >= minGap) {
+            gidoHitCount += 1;
+            lastGidoHitTime = now;
+            updateUI();
+          }
+          return;
+        }
+
+        // 핵심: 기도주 4회 이상 후, 기도주와 전혀 다른 단어(일치율 30% 미만)가 들어오면 즉시 종료
+        if (gidoHitCount >= 4 && gHit.score < 30 && tail.replace(/[^가-힣]/g, "").length >= 3) {
+          finishGidoCalibration();
+          return;
+        }
         return;
       }
 
@@ -918,7 +934,6 @@
       }
     }
 
-    // --- SpeechRecognition 단독 실행 (getUserMedia 충돌 방지) ---
     function startRecognition() {
       releaseMicStream();
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -965,7 +980,6 @@
       updateUI();
     }
 
-    // --- 수동 기본형 1독 녹음 (STT 잠시 멈추고 단독 점유 후 즉시 반납) ---
     async function toggleManualRec(target) {
       if (manualRecTarget === target) {
         const dur = Date.now() - manualRecStart;
@@ -1013,7 +1027,6 @@
       showToast(target === "taeul" ? "태을주 1독 후 완료를 누르세요" : "기도주 1독 후 완료를 누르세요");
     }
 
-    // --- 이벤트 바인딩 ---
     btnMic.addEventListener("click", () => isListening ? stopRecognition() : startRecognition());
     btnRecTaeul.addEventListener("click", () => toggleManualRec("taeul"));
     btnRecGido.addEventListener("click", () => toggleManualRec("gido"));
@@ -1025,7 +1038,7 @@
     });
     document.getElementById("btnReset").addEventListener("click", () => {
       counts = [0, 0, 0, 0, 0]; stageIdx = 0;
-      taeulStartTime = 0; gidoStartTime = 0; lastGidoHitTime = 0;
+      taeulStartTime = 0; gidoStartTime = 0; lastGidoHitTime = 0; gidoHitCount = 0;
       taeulLog = []; gidoLog = []; lastCountTime = 0;
       sttText.textContent = "아직 입력 없음"; sttScore.textContent = "대기";
       updateUI(); showToast("진행 단계를 처음부터 다시 시작합니다.");
