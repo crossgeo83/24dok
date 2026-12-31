@@ -97,6 +97,7 @@
       font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .palette { display: flex; gap: 7px; margin-top: 10px; }
@@ -210,14 +211,15 @@
 
     .actions {
       display: grid;
-      grid-template-columns: 1.6fr 0.8fr 0.9fr;
+      grid-template-columns: 1.5fr 0.75fr 0.9fr;
       gap: 8px;
       margin-top: 14px;
       width: 100%;
     }
     .btn {
-      border: none; border-radius: 12px; padding: 13px 10px;
-      font-size: 0.92rem; font-weight: 700; cursor: pointer;
+      border: none; border-radius: 12px; padding: 13px 8px;
+      font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
     }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-sub { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
@@ -245,15 +247,34 @@
       background: var(--bg);
       color: var(--text);
       border-radius: 10px;
-      padding: 10px 8px;
-      font-size: 0.8rem;
+      padding: 10px 6px;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
     .btn-rec.recording {
       background: #c95a42;
       border-color: #c95a42;
       color: #fff;
+    }
+
+    .sub-actions {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .btn-mini {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 9px 4px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .field { margin-top: 10px; }
@@ -323,7 +344,7 @@
         </svg>
         <div class="count-text">
           <div class="count-num" id="countNum">학습</div>
-          <div class="count-goal" id="countGoal">음성+키워드 수집</div>
+          <div class="count-goal" id="countGoal">키워드 자동 수집</div>
         </div>
       </div>
 
@@ -353,8 +374,8 @@
       </div>
 
       <div class="rec-row">
-        <button class="btn-rec" id="btnRecTaeul">🎙️ 태을주 기본 1독 녹음</button>
-        <button class="btn-rec" id="btnRecGido">🎙️ 기도주 기본 1독 녹음</button>
+        <button class="btn-rec" id="btnRecTaeul">🎙️ 태을주 1독 녹음</button>
+        <button class="btn-rec" id="btnRecGido">🎙️ 기도주 1독 녹음</button>
       </div>
 
       <div class="field">
@@ -373,10 +394,10 @@
         <input type="range" id="audioThRange" min="60" max="95" step="1" value="78" />
       </div>
 
-      <div style="display:flex; gap:8px; margin-top:10px;">
-        <button class="btn-sub" id="btnTestAlarm" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">24독 알람 테스트</button>
-        <button class="btn-sub" id="btnSkipNext" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">다음 단계로</button>
-        <button class="btn-sub" id="btnClearProfiles" style="flex:0.9; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">프로필 비우기</button>
+      <div class="sub-actions">
+        <button class="btn-mini" id="btnTestAlarm">24독 알람 테스트</button>
+        <button class="btn-mini" id="btnSkipNext">다음 단계로</button>
+        <button class="btn-mini" id="btnClearProfiles">프로필 비우기</button>
       </div>
     </div>
   </div>
@@ -413,8 +434,6 @@
     let lastGidoHitTime = 0;
     let taeulLog = [];
     let gidoLog = [];
-    let taeulAudioBuf = [];
-    let gidoAudioBuf = [];
     let gidoWatchTimer = null;
 
     let profilesT = [];
@@ -422,12 +441,11 @@
     let activeCooldownT = 1800;
     let activeCooldownG = 1800;
 
-    // 오디오 분석(스펙트럼 지문)용
+    // 1독 녹음 전용 오디오 분석기 (SpeechRecognition과 마이크 충돌 방지)
     let audioCtx = null;
     let analyser = null;
     let micStream = null;
     let sampleTimer = null;
-    let liveAudioSig = [];
     let manualRecTarget = null; // 'taeul' | 'gido' | null
     let manualRecBuf = [];
     let manualRecStart = 0;
@@ -485,7 +503,7 @@
       localStorage.setItem("dok24_th_audio", String(audioThPct));
     });
 
-    // --- 화면 유지 (Android Bridge + Web WakeLock 동시 지원) ---
+    // --- 화면 유지 ---
     async function applyKeepScreenOn(enable) {
       keepScreenOn = enable;
       btnWake.textContent = enable ? "화면 유지 ON" : "화면 유지 OFF";
@@ -505,16 +523,11 @@
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && keepScreenOn) {
-        applyKeepScreenOn(true);
-      }
+      if (document.visibilityState === "visible" && keepScreenOn) applyKeepScreenOn(true);
     });
 
-    // --- 날짜 및 프로필 자동 청소 (LRU + 30일 미사용 정리) ---
-    function todayStr() {
-      return new Date().toISOString().slice(0, 10);
-    }
-
+    // --- 프로필 저장/청소 ---
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
     function daysAgo(dateStr) {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return 999;
@@ -527,75 +540,53 @@
       const base = arr.filter(p => p.isBase);
       let extras = arr.filter(p => !p.isBase && daysAgo(p.lastUsed) <= EXPIRE_DAYS);
       extras.sort((a, b) => (b.usedCount || 0) - (a.usedCount || 0) || (b.lastUsed || "").localeCompare(a.lastUsed || ""));
-      const maxExtras = Math.max(0, MAX_PROFILES - base.length);
-      extras = extras.slice(0, maxExtras);
-      const cleaned = [...base, ...extras];
+      const cleaned = [...base, ...extras.slice(0, Math.max(0, MAX_PROFILES - base.length))];
       localStorage.setItem(key, JSON.stringify(cleaned));
       return cleaned;
     }
 
-    function saveProfiles(key, arr) {
-      localStorage.setItem(key, JSON.stringify(arr));
-    }
+    function saveProfiles(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
 
     function cosineSim(a, b) {
       if (!a || !b || !a.length || !b.length) return 0;
       const len = Math.min(a.length, b.length);
       let dot = 0, na = 0, nb = 0;
       for (let i = 0; i < len; i++) {
-        dot += a[i] * b[i];
-        na += a[i] * a[i];
-        nb += b[i] * b[i];
+        dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i];
       }
-      if (na === 0 || nb === 0) return 0;
-      return dot / (Math.sqrt(na) * Math.sqrt(nb));
+      return (na === 0 || nb === 0) ? 0 : dot / (Math.sqrt(na) * Math.sqrt(nb));
     }
 
     function averageVector(frames) {
       if (!frames || !frames.length) return [];
       const dim = frames[0].length;
       const out = new Array(dim).fill(0);
-      for (const f of frames) {
-        for (let i = 0; i < dim; i++) out[i] += f[i];
-      }
+      for (const f of frames) for (let i = 0; i < dim; i++) out[i] += f[i];
       let norm = 0;
-      for (let i = 0; i < dim; i++) {
-        out[i] /= frames.length;
-        norm += out[i] * out[i];
-      }
+      for (let i = 0; i < dim; i++) { out[i] /= frames.length; norm += out[i] * out[i]; }
       norm = Math.sqrt(norm) || 1;
       return out.map(v => Number((v / norm).toFixed(4)));
     }
 
-    // 새 프로필(오디오 지문 + 키워드 쌍) 자동 축적/갱신
     function upsertProfile(key, arr, newKeywords, newAudioSig, cooldownMs, isBase = false) {
       const today = todayStr();
       if (isBase) {
         const idx = arr.findIndex(p => p.isBase);
         const baseObj = {
-          id: "base_" + Date.now(),
-          isBase: true,
-          usedCount: 1,
-          lastUsed: today,
+          id: "base_" + Date.now(), isBase: true, usedCount: 1, lastUsed: today,
           cooldownMs: Math.max(1000, Math.min(5000, cooldownMs || 1800)),
-          keywords: newKeywords || [],
-          audioSig: newAudioSig || []
+          keywords: newKeywords || [], audioSig: newAudioSig || []
         };
-        if (idx >= 0) arr[idx] = baseObj;
-        else arr.unshift(baseObj);
+        if (idx >= 0) arr[idx] = baseObj; else arr.unshift(baseObj);
         saveProfiles(key, arr);
         return arr;
       }
 
-      // 기존 프로필과 비교 (오디오 지문 또는 키워드 중 하나라도 75% 이상 비슷하면 갱신)
-      let bestIdx = -1;
-      let bestScore = 0;
+      let bestIdx = -1, bestScore = 0;
       arr.forEach((p, i) => {
-        const aSim = (p.audioSig && p.audioSig.length && newAudioSig.length)
-          ? cosineSim(p.audioSig, newAudioSig) : 0;
-        const kOverlap = (p.keywords && p.keywords.length && newKeywords.length)
-          ? newKeywords.filter(k => p.keywords.includes(k)).length / Math.max(p.keywords.length, newKeywords.length)
-          : 0;
+        const aSim = (p.audioSig?.length && newAudioSig.length) ? cosineSim(p.audioSig, newAudioSig) : 0;
+        const kOverlap = (p.keywords?.length && newKeywords.length)
+          ? newKeywords.filter(k => p.keywords.includes(k)).length / Math.max(p.keywords.length, newKeywords.length) : 0;
         const score = Math.max(aSim, kOverlap);
         if (score > bestScore) { bestScore = score; bestIdx = i; }
       });
@@ -608,24 +599,27 @@
         if (cooldownMs > 0) p.cooldownMs = Math.round((p.cooldownMs + cooldownMs) / 2);
       } else {
         arr.push({
-          id: "p_" + Date.now(),
-          isBase: false,
-          usedCount: 1,
-          lastUsed: today,
+          id: "p_" + Date.now(), isBase: false, usedCount: 1, lastUsed: today,
           cooldownMs: Math.max(1000, Math.min(5000, cooldownMs || 1800)),
-          keywords: newKeywords || [],
-          audioSig: newAudioSig || []
+          keywords: newKeywords || [], audioSig: newAudioSig || []
         });
       }
-
-      // 최대 개수 초과 시 기본형 보호하고 오래되고 적게 쓴 것 삭제
       saveProfiles(key, arr);
       return loadAndCleanProfiles(key);
     }
 
-    // --- 오디오 지문 추출 ---
-    async function ensureAudioAnalyser() {
-      if (analyser && micStream) return true;
+    // --- 마이크 스트림 열고 닫기 (충돌 방지) ---
+    function releaseMicStream() {
+      if (sampleTimer) { clearInterval(sampleTimer); sampleTimer = null; }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      analyser = null;
+      meterFill.style.width = "0%";
+    }
+
+    async function startRecAnalyser() {
       try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === "suspended") await audioCtx.resume();
@@ -634,86 +628,29 @@
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
         src.connect(analyser);
-        startAudioSampler();
+
+        if (sampleTimer) clearInterval(sampleTimer);
+        sampleTimer = setInterval(() => {
+          if (!analyser) return;
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(bins);
+          const bands = 16;
+          const step = Math.floor(bins.length / bands);
+          const vec = [];
+          let sum = 0;
+          for (let b = 0; b < bands; b++) {
+            let s = 0;
+            for (let i = b * step; i < (b + 1) * step; i++) s += bins[i];
+            const avg = s / step;
+            vec.push(avg); sum += avg;
+          }
+          const energy = sum / bands;
+          meterFill.style.width = Math.min(100, Math.round(energy * 1.6)) + "%";
+          if (energy >= 12 && manualRecTarget) manualRecBuf.push(vec);
+        }, 120);
         return true;
       } catch (e) {
         return false;
-      }
-    }
-
-    function getBandVector() {
-      if (!analyser) return null;
-      const bins = new Uint8Array(analyser.frequencyBinCount);
-      analyser.getByteFrequencyData(bins);
-      const bands = 16;
-      const step = Math.floor(bins.length / bands);
-      const vec = [];
-      let sum = 0;
-      for (let b = 0; b < bands; b++) {
-        let s = 0;
-        for (let i = b * step; i < (b + 1) * step; i++) s += bins[i];
-        const avg = s / step;
-        vec.push(avg);
-        sum += avg;
-      }
-      const energy = sum / bands;
-      meterFill.style.width = Math.min(100, Math.round(energy * 1.6)) + "%";
-      if (energy < 14) return null; // 무음/배경 소음 필터링
-      return vec;
-    }
-
-    function startAudioSampler() {
-      if (sampleTimer) clearInterval(sampleTimer);
-      sampleTimer = setInterval(() => {
-        const vec = getBandVector();
-        if (!vec) return;
-
-        if (manualRecTarget) {
-          manualRecBuf.push(vec);
-          return;
-        }
-
-        if (!isListening) return;
-        const st = STAGES[stageIdx];
-        if (st.type === "calib_taeul") {
-          taeulAudioBuf.push(vec);
-          if (taeulAudioBuf.length > 400) taeulAudioBuf.shift();
-        } else if (st.type === "calib_gido") {
-          gidoAudioBuf.push(vec);
-          if (gidoAudioBuf.length > 400) gidoAudioBuf.shift();
-        } else if (st.type === "count_taeul" || st.type === "count_gido") {
-          liveAudioSig.push(vec);
-          if (liveAudioSig.length > 25) liveAudioSig.shift();
-          if (liveAudioSig.length >= 12) checkAudioFingerprint(st.type);
-        }
-      }, 150);
-    }
-
-    function checkAudioFingerprint(type) {
-      const now = Date.now();
-      const cooldown = type === "count_taeul" ? activeCooldownT : activeCooldownG;
-      if (now - lastCountTime < cooldown) return;
-
-      const list = type === "count_taeul" ? profilesT : profilesG;
-      const curVec = averageVector(liveAudioSig);
-      let bestSim = 0;
-      let bestIdx = -1;
-      list.forEach((p, idx) => {
-        if (p.audioSig && p.audioSig.length) {
-          const sim = cosineSim(curVec, p.audioSig) * 100;
-          if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
-        }
-      });
-
-      if (bestIdx >= 0 && bestSim >= audioThPct) {
-        lastCountTime = now;
-        const p = list[bestIdx];
-        p.usedCount = (p.usedCount || 0) + 1;
-        p.lastUsed = todayStr();
-        saveProfiles(type === "count_taeul" ? STORE_KEY_T : STORE_KEY_G, list);
-        incrementCount();
-        flashHit("소리 지문", Math.round(bestSim));
-        liveAudioSig = [];
       }
     }
 
@@ -730,9 +667,7 @@
         if (code >= 0xAC00 && code <= 0xD7A3) {
           const offset = code - 0xAC00;
           out += CHO[Math.floor(offset / 588)] + JUNG[Math.floor((offset % 588) / 28)] + JONG[offset % 28];
-        } else {
-          out += clean[i];
-        }
+        } else out += clean[i];
       }
       return out;
     }
@@ -743,12 +678,10 @@
       const dp = new Array(n + 1);
       for (let j = 0; j <= n; j++) dp[j] = j;
       for (let i = 1; i <= m; i++) {
-        let prev = dp[0];
-        dp[0] = i;
+        let prev = dp[0]; dp[0] = i;
         for (let j = 1; j <= n; j++) {
           const temp = dp[j];
-          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-          dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+          dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
           prev = temp;
         }
       }
@@ -762,8 +695,7 @@
       for (const pat of candidates) {
         const p = toJamo(pat);
         if (!p || s.length < Math.max(2, Math.floor(p.length * 0.6))) continue;
-        const lens = [Math.max(2, p.length - 2), p.length, p.length + 2];
-        for (const L of lens) {
+        for (const L of [Math.max(2, p.length - 2), p.length, p.length + 2]) {
           if (s.length < L) continue;
           for (let start = 0; start <= s.length - L; start++) {
             const sim = levenshteinSim(s.slice(start, start + L), p);
@@ -797,7 +729,7 @@
       return [...new Set([...extra, ...base])];
     }
 
-    // --- UI 업데이트 ---
+    // --- UI ---
     function updateCalibInfo() {
       const tBase = profilesT.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
       const gBase = profilesG.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
@@ -829,7 +761,7 @@
 
       if (st.goal === 0) {
         countNum.textContent = st.type === "wait" ? "대기" : "학습";
-        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : "음성+키워드 수집 중";
+        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : "키워드 자동 수집";
         ringFg.style.strokeDashoffset = CIRC.toFixed(2);
         statusPill.textContent = isListening
           ? (st.type === "calib_taeul" ? "기도주 시작어가 들리면 2단계로 자동 전환" : st.type === "calib_gido" ? "중간 기도로 넘어가면 3단계로 자동 전환" : "태을주 패턴 대기 중")
@@ -868,10 +800,8 @@
         osc.frequency.setValueAtTime(f, now);
         gain.gain.setValueAtTime(idx === 0 ? 0.3 : 0.1, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 2.7);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 2.7);
       });
       if (navigator.vibrate) navigator.vibrate(isFinal ? [250, 120, 250, 120, 350] : [200, 100, 250]);
       if (window.AndroidBridge && window.AndroidBridge.sendAlarm) {
@@ -881,12 +811,9 @@
 
     function finishTaeulCalibration() {
       const kw = extractRepeatedPatterns(taeulLog);
-      const sig = averageVector(taeulAudioBuf);
       const cd = taeulStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - taeulStartTime) / 4) * 0.6))) : 1800;
       activeCooldownT = cd;
-      if (kw.length || sig.length) {
-        profilesT = upsertProfile(STORE_KEY_T, profilesT, kw, sig, cd, false);
-      }
+      if (kw.length) profilesT = upsertProfile(STORE_KEY_T, profilesT, kw, [], cd, false);
       gidoStartTime = Date.now();
       lastGidoHitTime = Date.now();
       stageIdx = 1;
@@ -898,12 +825,9 @@
     function finishGidoCalibration() {
       if (gidoWatchTimer) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; }
       const kw = extractRepeatedPatterns(gidoLog);
-      const sig = averageVector(gidoAudioBuf);
       const cd = gidoStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - gidoStartTime) / 4) * 0.6))) : 1800;
       activeCooldownG = cd;
-      if (kw.length || sig.length) {
-        profilesG = upsertProfile(STORE_KEY_G, profilesG, kw, sig, cd, false);
-      }
+      if (kw.length) profilesG = upsertProfile(STORE_KEY_G, profilesG, kw, [], cd, false);
       stageIdx = 2;
       showToast("기도주 학습 완료 → 중간 기도 대기");
       updateUI();
@@ -944,20 +868,18 @@
       if (st.type === "calib_taeul") {
         if (!taeulStartTime) taeulStartTime = now;
         const gStart = findBest(tail, BASE_GIDO_START);
-        sttLabel.textContent = "태을주 음성+키워드 학습 중";
+        sttLabel.textContent = "태을주 키워드 학습 중";
         sttScore.textContent = `기도 전환 ${gStart.score}%`;
         if (gStart.score >= Math.max(thresholdPct, 60) && taeulLog.length >= 2) {
-          finishTaeulCalibration();
-          return;
+          finishTaeulCalibration(); return;
         }
-        taeulLog.push(tail);
-        return;
+        taeulLog.push(tail); return;
       }
 
       if (st.type === "calib_gido") {
         gidoLog.push(tail);
         const gHit = findBest(tail, BASE_GIDO);
-        sttLabel.textContent = "기도주 음성+키워드 학습 중";
+        sttLabel.textContent = "기도주 키워드 학습 중";
         sttScore.textContent = `기도 일치 ${gHit.score}%`;
         if (gHit.score >= thresholdPct - 10) lastGidoHitTime = now;
         return;
@@ -978,30 +900,27 @@
 
       if (st.type === "count_taeul") {
         const hit = findBest(tail, getAllKeywords(profilesT, BASE_TAEUL));
-        sttLabel.textContent = "태을주 24독 감지 중 (키워드+소리 지문)";
+        sttLabel.textContent = "태을주 24독 감지 중";
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
         if (now - lastCountTime >= activeCooldownT && hit.score >= thresholdPct) {
-          lastCountTime = now;
-          incrementCount();
-          flashHit(hit.matched, hit.score);
+          lastCountTime = now; incrementCount(); flashHit(hit.matched, hit.score);
         }
         return;
       }
 
       if (st.type === "count_gido") {
         const hit = findBest(tail, getAllKeywords(profilesG, BASE_GIDO));
-        sttLabel.textContent = "기도주 24독 감지 중 (키워드+소리 지문)";
+        sttLabel.textContent = "기도주 24독 감지 중";
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
         if (now - lastCountTime >= activeCooldownG && hit.score >= thresholdPct) {
-          lastCountTime = now;
-          incrementCount();
-          flashHit(hit.matched, hit.score);
+          lastCountTime = now; incrementCount(); flashHit(hit.matched, hit.score);
         }
       }
     }
 
-    async function startRecognition() {
-      await ensureAudioAnalyser();
+    // --- SpeechRecognition 단독 실행 (getUserMedia 충돌 방지) ---
+    function startRecognition() {
+      releaseMicStream();
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { alert("이 환경은 음성 인식(STT)을 지원하지 않습니다."); return; }
       recognition = new SR();
@@ -1019,7 +938,10 @@
 
       recognition.onend = () => { if (isListening) { try { recognition.start(); } catch (e) {} } };
       recognition.onerror = (e) => {
-        if (e.error === "not-allowed") { stopRecognition(); alert("마이크 권한을 허용해 주세요."); }
+        if (e.error === "not-allowed") {
+          stopRecognition();
+          showToast("마이크 권한이 거부되었습니다. 앱 설정을 확인해 주세요.");
+        }
       };
 
       try {
@@ -1043,20 +965,19 @@
       updateUI();
     }
 
-    // --- 수동 기본형 1독 녹음 ---
+    // --- 수동 기본형 1독 녹음 (STT 잠시 멈추고 단독 점유 후 즉시 반납) ---
     async function toggleManualRec(target) {
-      const ok = await ensureAudioAnalyser();
-      if (!ok) { alert("마이크 권한을 허용해 주세요."); return; }
-
       if (manualRecTarget === target) {
         const dur = Date.now() - manualRecStart;
         const sig = averageVector(manualRecBuf);
         const cd = Math.max(1000, Math.min(4500, Math.round(dur * 0.6)));
         manualRecTarget = null;
+        releaseMicStream();
+
         btnRecTaeul.classList.remove("recording");
         btnRecGido.classList.remove("recording");
-        btnRecTaeul.textContent = "🎙️ 태을주 기본 1독 녹음";
-        btnRecGido.textContent = "🎙️ 기도주 기본 1독 녹음";
+        btnRecTaeul.textContent = "🎙️ 태을주 1독 녹음";
+        btnRecGido.textContent = "🎙️ 기도주 1독 녹음";
 
         if (sig.length) {
           if (target === "taeul") {
@@ -1075,13 +996,20 @@
         return;
       }
 
+      if (isListening) stopRecognition();
+      const ok = await startRecAnalyser();
+      if (!ok) {
+        showToast("마이크를 열 수 없습니다. 앱 권한 설정을 확인해 주세요.");
+        return;
+      }
+
       manualRecTarget = target;
       manualRecBuf = [];
       manualRecStart = Date.now();
       btnRecTaeul.classList.toggle("recording", target === "taeul");
       btnRecGido.classList.toggle("recording", target === "gido");
-      btnRecTaeul.textContent = target === "taeul" ? "⏹ 녹음 완료 (1독 끝)" : "🎙️ 태을주 기본 1독 녹음";
-      btnRecGido.textContent = target === "gido" ? "⏹ 녹음 완료 (1독 끝)" : "🎙️ 기도주 기본 1독 녹음";
+      btnRecTaeul.textContent = target === "taeul" ? "⏹ 녹음 완료" : "🎙️ 태을주 1독 녹음";
+      btnRecGido.textContent = target === "gido" ? "⏹ 녹음 완료" : "🎙️ 기도주 1독 녹음";
       showToast(target === "taeul" ? "태을주 1독 후 완료를 누르세요" : "기도주 1독 후 완료를 누르세요");
     }
 
@@ -1098,8 +1026,7 @@
     document.getElementById("btnReset").addEventListener("click", () => {
       counts = [0, 0, 0, 0, 0]; stageIdx = 0;
       taeulStartTime = 0; gidoStartTime = 0; lastGidoHitTime = 0;
-      taeulLog = []; gidoLog = []; taeulAudioBuf = []; gidoAudioBuf = [];
-      liveAudioSig = []; lastCountTime = 0;
+      taeulLog = []; gidoLog = []; lastCountTime = 0;
       sttText.textContent = "아직 입력 없음"; sttScore.textContent = "대기";
       updateUI(); showToast("진행 단계를 처음부터 다시 시작합니다.");
     });
@@ -1131,7 +1058,6 @@
       });
     });
 
-    // 앱 시작 시 자동 청소 및 프로필 로드 + 화면 유지 ON
     profilesT = loadAndCleanProfiles(STORE_KEY_T);
     profilesG = loadAndCleanProfiles(STORE_KEY_G);
     applyKeepScreenOn(true);
