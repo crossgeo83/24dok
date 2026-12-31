@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>태을주·기도주 24독 (자동 학습)</title>
+  <title>태을주·기도주 24독 (하이브리드 자동 학습)</title>
   <link rel="icon" type="image/png" href="ic_mantra_logo.png" />
   <link rel="apple-touch-icon" href="ic_mantra_logo.png" />
   <style>
@@ -84,8 +84,8 @@
       width: 100%; height: 100%; object-fit: cover;
       transform: scale(1.16); display: block;
     }
-    .title { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
-    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .title { font-size: 1.18rem; font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
     .top-controls { display: flex; gap: 6px; }
     .btn-sm {
@@ -94,7 +94,7 @@
       color: var(--text);
       padding: 6px 10px;
       border-radius: 10px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -121,7 +121,7 @@
       cursor: pointer;
     }
     .stage-btn .s-name { font-size: 0.7rem; font-weight: 700; display: block; }
-    .stage-btn .s-goal { font-size: 0.66rem; margin-top: 2px; display: block; }
+    .stage-btn .s-goal { font-size: 0.65rem; margin-top: 2px; display: block; }
     .stage-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .stage-btn.done { border-color: var(--ok); color: var(--ok); }
     .stage-btn.active.done { background: var(--ok); color: #fff; }
@@ -133,8 +133,8 @@
       padding: 20px 16px 18px;
       user-select: none;
     }
-    .chant-title { font-size: 1.15rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
-    .chant-text { font-size: 0.84rem; color: var(--muted); text-align: center; margin-bottom: 14px; word-break: keep-all; }
+    .chant-title { font-size: 1.12rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
+    .chant-text { font-size: 0.82rem; color: var(--muted); text-align: center; margin-bottom: 14px; word-break: keep-all; }
 
     .ring-wrap {
       position: relative;
@@ -148,8 +148,8 @@
       stroke-linecap: round; transition: stroke-dashoffset 0.25s ease;
     }
     .count-text { text-align: center; z-index: 1; }
-    .count-num { font-size: 3.1rem; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-    .count-goal { font-size: 0.88rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .count-num { font-size: 3rem; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .count-goal { font-size: 0.86rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
 
     .status-pill {
       margin-top: 12px;
@@ -185,13 +185,28 @@
     }
     .stt-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
     .stt-score {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 800;
       color: var(--accent);
       font-variant-numeric: tabular-nums;
     }
     .stt-box.hit .stt-score { color: var(--ok); }
     .stt-text { min-height: 1.4em; color: var(--text); word-break: keep-all; font-weight: 600; }
+
+    .audio-meter {
+      height: 5px;
+      width: 100%;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+    .audio-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
 
     .actions {
       display: grid;
@@ -218,6 +233,28 @@
       word-break: keep-all;
     }
     .calib-info strong { color: var(--text); }
+
+    .rec-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-rec {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-rec.recording {
+      background: #c95a42;
+      border-color: #c95a42;
+      color: #fff;
+    }
 
     .field { margin-top: 10px; }
     .field label {
@@ -252,12 +289,12 @@
           </div>
           <div>
             <div class="title">태을주·기도주 24독</div>
-            <div class="subtitle">핸즈프리 자동 학습 · 초반 4독 → 24독 자동 전환</div>
+            <div class="subtitle">핸즈프리 · 오디오 지문 + 키워드 자가 학습</div>
           </div>
         </div>
         <div class="top-controls">
           <button class="btn-sm" id="btnMode">다크 모드</button>
-          <button class="btn-sm" id="btnWake">화면 유지 OFF</button>
+          <button class="btn-sm" id="btnWake">화면 유지 ON</button>
         </div>
       </div>
       <div class="palette" id="palette">
@@ -286,7 +323,7 @@
         </svg>
         <div class="count-text">
           <div class="count-num" id="countNum">학습</div>
-          <div class="count-goal" id="countGoal">음성 자동 수집</div>
+          <div class="count-goal" id="countGoal">음성+키워드 수집</div>
         </div>
       </div>
 
@@ -294,10 +331,11 @@
 
       <div class="stt-box" id="sttBox">
         <div class="stt-header">
-          <span class="stt-label" id="sttLabel">실시간 음성 입력</span>
+          <span class="stt-label" id="sttLabel">실시간 감지 상태</span>
           <span class="stt-score" id="sttScore">대기</span>
         </div>
         <div class="stt-text" id="sttText">아직 입력 없음</div>
+        <div class="audio-meter"><div class="audio-meter-fill" id="meterFill"></div></div>
       </div>
 
       <div class="actions">
@@ -309,22 +347,36 @@
 
     <div class="card">
       <div class="calib-info" id="calibInfo">
-        <strong>학습된 개인 패턴</strong><br>
-        • 태을주: 대기 중 (기본 후보: 훔리함리, 흠리합리, 훔리, 함리)<br>
-        • 기도주: 대기 중 (기본 후보: 지기금지, 원위대강, 시천주)
+        <strong>내 기기 저장 프로필 (최대 8개 · 30일 미사용 자동 정리)</strong><br>
+        • 태을주: 불러오는 중...<br>
+        • 기도주: 불러오는 중...
+      </div>
+
+      <div class="rec-row">
+        <button class="btn-rec" id="btnRecTaeul">🎙️ 태을주 기본 1독 녹음</button>
+        <button class="btn-rec" id="btnRecGido">🎙️ 기도주 기본 1독 녹음</button>
       </div>
 
       <div class="field">
         <label>
-          <span>감지 기준 (자모 일치율)</span>
+          <span>감지 기준 (키워드 자모 일치율)</span>
           <span id="thresholdVal">55%</span>
         </label>
         <input type="range" id="thresholdRange" min="40" max="85" step="5" value="55" />
       </div>
 
+      <div class="field">
+        <label>
+          <span>오디오 지문 보조 일치율</span>
+          <span id="audioThVal">78%</span>
+        </label>
+        <input type="range" id="audioThRange" min="60" max="95" step="1" value="78" />
+      </div>
+
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button class="btn-sub" id="btnTestAlarm" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">24독 알람 테스트</button>
         <button class="btn-sub" id="btnSkipNext" style="flex:1; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">다음 단계로</button>
+        <button class="btn-sub" id="btnClearProfiles" style="flex:0.9; padding:9px; border-radius:10px; font-weight:700; cursor:pointer;">프로필 비우기</button>
       </div>
     </div>
   </div>
@@ -333,16 +385,19 @@
 
   <script>
     const CIRC = 2 * Math.PI * 96;
+    const MAX_PROFILES = 8;
+    const EXPIRE_DAYS = 30;
+    const STORE_KEY_T = "dok24_profiles_taeul_v2";
+    const STORE_KEY_G = "dok24_profiles_gido_v2";
 
-    // 범용 기본 후보 (어느 사용자나 공통으로 쓰는 발음)
     const BASE_TAEUL = ["훔리함리", "흠리합리", "훔리", "함리", "상원군", "태을천"];
     const BASE_GIDO_START = ["시천주", "조화정", "영세불망"];
     const BASE_GIDO = ["지기금지", "원위대강", "오니대강", "시천주", "조화정", "영세불망"];
 
     const STAGES = [
       { id: 0, type: "calib_taeul", short: "태을 학습", title: "1단계 · 태을주 자동 학습 (4독)", desc: "평소대로 태을주 4독 후 기도주를 시작하면 자동으로 넘어갑니다.", goal: 0, alarm: false },
-      { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 중간 기도로 넘어가면(약 12초 무음·다른 주문) 자동 전환됩니다.", goal: 0, alarm: false },
-      { id: 2, type: "wait",        short: "중간 대기", title: "3단계 · 중간 기도 (대기)", desc: "중간 주문은 무시합니다. 학습된 태을주 패턴이 다시 들리면 24독을 시작합니다.", goal: 0, alarm: false },
+      { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 중간 기도로 넘어가면(약 12초 무감지) 자동 전환됩니다.", goal: 0, alarm: false },
+      { id: 2, type: "wait",        short: "중간 대기", title: "3단계 · 중간 기도 (대기)", desc: "중간 주문은 무시합니다. 저장된 태을주 패턴이 감지되면 24독을 시작합니다.", goal: 0, alarm: false },
       { id: 3, type: "count_taeul", short: "태을 24",  title: "4단계 · 태을주 24독", desc: "태을천 상원군 훔리치야도래 훔리함리 사바하", goal: 24, alarm: true },
       { id: 4, type: "count_gido",  short: "기도 24",  title: "5단계 · 기도주 24독", desc: "시천주 조화정 영세불망 만사지 지기금지 원위대강", goal: 24, alarm: true }
     ];
@@ -350,24 +405,37 @@
     let stageIdx = 0;
     let counts = [0, 0, 0, 0, 0];
     let thresholdPct = parseInt(localStorage.getItem("dok24_th_auto") || "55", 10);
+    let audioThPct = parseInt(localStorage.getItem("dok24_th_audio") || "78", 10);
     let lastCountTime = 0;
 
-    // 자동 캘리브레이션 상태
     let taeulStartTime = 0;
     let gidoStartTime = 0;
     let lastGidoHitTime = 0;
     let taeulLog = [];
     let gidoLog = [];
-    let learnedTaeul = [];
-    let learnedGido = [];
-    let taeulCooldown = 1800;
-    let gidoCooldown = 1800;
+    let taeulAudioBuf = [];
+    let gidoAudioBuf = [];
     let gidoWatchTimer = null;
+
+    let profilesT = [];
+    let profilesG = [];
+    let activeCooldownT = 1800;
+    let activeCooldownG = 1800;
+
+    // 오디오 분석(스펙트럼 지문)용
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let sampleTimer = null;
+    let liveAudioSig = [];
+    let manualRecTarget = null; // 'taeul' | 'gido' | null
+    let manualRecBuf = [];
+    let manualRecStart = 0;
 
     let recognition = null;
     let isListening = false;
     let wakeLock = null;
-    let audioCtx = null;
+    let keepScreenOn = true;
 
     const stagesEl = document.getElementById("stages");
     const chantTitle = document.getElementById("chantTitle");
@@ -380,14 +448,20 @@
     const sttLabel = document.getElementById("sttLabel");
     const sttScore = document.getElementById("sttScore");
     const sttText = document.getElementById("sttText");
+    const meterFill = document.getElementById("meterFill");
     const calibInfo = document.getElementById("calibInfo");
     const btnMic = document.getElementById("btnMic");
     const btnMode = document.getElementById("btnMode");
     const btnWake = document.getElementById("btnWake");
+    const btnRecTaeul = document.getElementById("btnRecTaeul");
+    const btnRecGido = document.getElementById("btnRecGido");
     const thresholdRange = document.getElementById("thresholdRange");
     const thresholdVal = document.getElementById("thresholdVal");
+    const audioThRange = document.getElementById("audioThRange");
+    const audioThVal = document.getElementById("audioThVal");
     const toast = document.getElementById("toast");
 
+    // --- 테마/초기 설정 ---
     const savedMode = localStorage.getItem("dok24_mode") || "light";
     const savedTheme = localStorage.getItem("dok24_theme") || "sea";
     document.body.dataset.mode = savedMode;
@@ -403,7 +477,247 @@
       localStorage.setItem("dok24_th_auto", String(thresholdPct));
     });
 
-    // 한글 자모 분리 및 유사도 계산
+    audioThRange.value = audioThPct;
+    audioThVal.textContent = audioThPct + "%";
+    audioThRange.addEventListener("input", () => {
+      audioThPct = parseInt(audioThRange.value, 10);
+      audioThVal.textContent = audioThPct + "%";
+      localStorage.setItem("dok24_th_audio", String(audioThPct));
+    });
+
+    // --- 화면 유지 (Android Bridge + Web WakeLock 동시 지원) ---
+    async function applyKeepScreenOn(enable) {
+      keepScreenOn = enable;
+      btnWake.textContent = enable ? "화면 유지 ON" : "화면 유지 OFF";
+      if (window.AndroidBridge && window.AndroidBridge.setKeepScreenOn) {
+        try { window.AndroidBridge.setKeepScreenOn(enable); } catch (e) {}
+      }
+      if ("wakeLock" in navigator) {
+        try {
+          if (enable) {
+            if (!wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+          } else if (wakeLock) {
+            await wakeLock.release();
+            wakeLock = null;
+          }
+        } catch (e) {}
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && keepScreenOn) {
+        applyKeepScreenOn(true);
+      }
+    });
+
+    // --- 날짜 및 프로필 자동 청소 (LRU + 30일 미사용 정리) ---
+    function todayStr() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function daysAgo(dateStr) {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return 999;
+      return Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function loadAndCleanProfiles(key) {
+      let arr = [];
+      try { arr = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { arr = []; }
+      const base = arr.filter(p => p.isBase);
+      let extras = arr.filter(p => !p.isBase && daysAgo(p.lastUsed) <= EXPIRE_DAYS);
+      extras.sort((a, b) => (b.usedCount || 0) - (a.usedCount || 0) || (b.lastUsed || "").localeCompare(a.lastUsed || ""));
+      const maxExtras = Math.max(0, MAX_PROFILES - base.length);
+      extras = extras.slice(0, maxExtras);
+      const cleaned = [...base, ...extras];
+      localStorage.setItem(key, JSON.stringify(cleaned));
+      return cleaned;
+    }
+
+    function saveProfiles(key, arr) {
+      localStorage.setItem(key, JSON.stringify(arr));
+    }
+
+    function cosineSim(a, b) {
+      if (!a || !b || !a.length || !b.length) return 0;
+      const len = Math.min(a.length, b.length);
+      let dot = 0, na = 0, nb = 0;
+      for (let i = 0; i < len; i++) {
+        dot += a[i] * b[i];
+        na += a[i] * a[i];
+        nb += b[i] * b[i];
+      }
+      if (na === 0 || nb === 0) return 0;
+      return dot / (Math.sqrt(na) * Math.sqrt(nb));
+    }
+
+    function averageVector(frames) {
+      if (!frames || !frames.length) return [];
+      const dim = frames[0].length;
+      const out = new Array(dim).fill(0);
+      for (const f of frames) {
+        for (let i = 0; i < dim; i++) out[i] += f[i];
+      }
+      let norm = 0;
+      for (let i = 0; i < dim; i++) {
+        out[i] /= frames.length;
+        norm += out[i] * out[i];
+      }
+      norm = Math.sqrt(norm) || 1;
+      return out.map(v => Number((v / norm).toFixed(4)));
+    }
+
+    // 새 프로필(오디오 지문 + 키워드 쌍) 자동 축적/갱신
+    function upsertProfile(key, arr, newKeywords, newAudioSig, cooldownMs, isBase = false) {
+      const today = todayStr();
+      if (isBase) {
+        const idx = arr.findIndex(p => p.isBase);
+        const baseObj = {
+          id: "base_" + Date.now(),
+          isBase: true,
+          usedCount: 1,
+          lastUsed: today,
+          cooldownMs: Math.max(1000, Math.min(5000, cooldownMs || 1800)),
+          keywords: newKeywords || [],
+          audioSig: newAudioSig || []
+        };
+        if (idx >= 0) arr[idx] = baseObj;
+        else arr.unshift(baseObj);
+        saveProfiles(key, arr);
+        return arr;
+      }
+
+      // 기존 프로필과 비교 (오디오 지문 또는 키워드 중 하나라도 75% 이상 비슷하면 갱신)
+      let bestIdx = -1;
+      let bestScore = 0;
+      arr.forEach((p, i) => {
+        const aSim = (p.audioSig && p.audioSig.length && newAudioSig.length)
+          ? cosineSim(p.audioSig, newAudioSig) : 0;
+        const kOverlap = (p.keywords && p.keywords.length && newKeywords.length)
+          ? newKeywords.filter(k => p.keywords.includes(k)).length / Math.max(p.keywords.length, newKeywords.length)
+          : 0;
+        const score = Math.max(aSim, kOverlap);
+        if (score > bestScore) { bestScore = score; bestIdx = i; }
+      });
+
+      if (bestIdx >= 0 && bestScore >= 0.75) {
+        const p = arr[bestIdx];
+        p.usedCount = (p.usedCount || 0) + 1;
+        p.lastUsed = today;
+        p.keywords = [...new Set([...(p.keywords || []), ...newKeywords])].slice(0, 8);
+        if (cooldownMs > 0) p.cooldownMs = Math.round((p.cooldownMs + cooldownMs) / 2);
+      } else {
+        arr.push({
+          id: "p_" + Date.now(),
+          isBase: false,
+          usedCount: 1,
+          lastUsed: today,
+          cooldownMs: Math.max(1000, Math.min(5000, cooldownMs || 1800)),
+          keywords: newKeywords || [],
+          audioSig: newAudioSig || []
+        });
+      }
+
+      // 최대 개수 초과 시 기본형 보호하고 오래되고 적게 쓴 것 삭제
+      saveProfiles(key, arr);
+      return loadAndCleanProfiles(key);
+    }
+
+    // --- 오디오 지문 추출 ---
+    async function ensureAudioAnalyser() {
+      if (analyser && micStream) return true;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const src = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        startAudioSampler();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function getBandVector() {
+      if (!analyser) return null;
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(bins);
+      const bands = 16;
+      const step = Math.floor(bins.length / bands);
+      const vec = [];
+      let sum = 0;
+      for (let b = 0; b < bands; b++) {
+        let s = 0;
+        for (let i = b * step; i < (b + 1) * step; i++) s += bins[i];
+        const avg = s / step;
+        vec.push(avg);
+        sum += avg;
+      }
+      const energy = sum / bands;
+      meterFill.style.width = Math.min(100, Math.round(energy * 1.6)) + "%";
+      if (energy < 14) return null; // 무음/배경 소음 필터링
+      return vec;
+    }
+
+    function startAudioSampler() {
+      if (sampleTimer) clearInterval(sampleTimer);
+      sampleTimer = setInterval(() => {
+        const vec = getBandVector();
+        if (!vec) return;
+
+        if (manualRecTarget) {
+          manualRecBuf.push(vec);
+          return;
+        }
+
+        if (!isListening) return;
+        const st = STAGES[stageIdx];
+        if (st.type === "calib_taeul") {
+          taeulAudioBuf.push(vec);
+          if (taeulAudioBuf.length > 400) taeulAudioBuf.shift();
+        } else if (st.type === "calib_gido") {
+          gidoAudioBuf.push(vec);
+          if (gidoAudioBuf.length > 400) gidoAudioBuf.shift();
+        } else if (st.type === "count_taeul" || st.type === "count_gido") {
+          liveAudioSig.push(vec);
+          if (liveAudioSig.length > 25) liveAudioSig.shift();
+          if (liveAudioSig.length >= 12) checkAudioFingerprint(st.type);
+        }
+      }, 150);
+    }
+
+    function checkAudioFingerprint(type) {
+      const now = Date.now();
+      const cooldown = type === "count_taeul" ? activeCooldownT : activeCooldownG;
+      if (now - lastCountTime < cooldown) return;
+
+      const list = type === "count_taeul" ? profilesT : profilesG;
+      const curVec = averageVector(liveAudioSig);
+      let bestSim = 0;
+      let bestIdx = -1;
+      list.forEach((p, idx) => {
+        if (p.audioSig && p.audioSig.length) {
+          const sim = cosineSim(curVec, p.audioSig) * 100;
+          if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
+        }
+      });
+
+      if (bestIdx >= 0 && bestSim >= audioThPct) {
+        lastCountTime = now;
+        const p = list[bestIdx];
+        p.usedCount = (p.usedCount || 0) + 1;
+        p.lastUsed = todayStr();
+        saveProfiles(type === "count_taeul" ? STORE_KEY_T : STORE_KEY_G, list);
+        incrementCount();
+        flashHit("소리 지문", Math.round(bestSim));
+        liveAudioSig = [];
+      }
+    }
+
+    // --- 한글 자모 분리 및 키워드 유사도 ---
     const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
     const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
     const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
@@ -444,8 +758,7 @@
     function findBest(text, candidates) {
       const s = toJamo(text);
       if (!s || !candidates.length) return { score: 0, matched: "" };
-      let bestScore = 0;
-      let bestMatched = "";
+      let bestScore = 0, bestMatched = "";
       for (const pat of candidates) {
         const p = toJamo(pat);
         if (!p || s.length < Math.max(2, Math.floor(p.length * 0.6))) continue;
@@ -454,17 +767,13 @@
           if (s.length < L) continue;
           for (let start = 0; start <= s.length - L; start++) {
             const sim = levenshteinSim(s.slice(start, start + L), p);
-            if (sim > bestScore) {
-              bestScore = sim;
-              bestMatched = pat;
-            }
+            if (sim > bestScore) { bestScore = sim; bestMatched = pat; }
           }
         }
       }
       return { score: Math.round(bestScore * 100), matched: bestMatched };
     }
 
-    // 4독 동안 모인 텍스트에서 2회 이상 반복 등장한 3~4글자 조각 추출
     function extractRepeatedPatterns(logs) {
       const joined = logs.join(" ").replace(/[^가-힣]/g, "");
       if (joined.length < 8) return [];
@@ -482,14 +791,22 @@
         .map(([gram]) => gram);
     }
 
+    function getAllKeywords(list, base) {
+      const extra = [];
+      list.forEach(p => { if (p.keywords) extra.push(...p.keywords); });
+      return [...new Set([...extra, ...base])];
+    }
+
+    // --- UI 업데이트 ---
     function updateCalibInfo() {
-      const tText = learnedTaeul.length
-        ? `${learnedTaeul.join(", ")} (쿨다운 ${(taeulCooldown / 1000).toFixed(1)}초)`
-        : "대기 중 (기본: 훔리함리, 흠리합리, 훔리, 함리)";
-      const gText = learnedGido.length
-        ? `${learnedGido.join(", ")} (쿨다운 ${(gidoCooldown / 1000).toFixed(1)}초)`
-        : "대기 중 (기본: 지기금지, 원위대강, 시천주)";
-      calibInfo.innerHTML = `<strong>학습된 개인 패턴</strong><br>• 태을주: ${tText}<br>• 기도주: ${gText}`;
+      const tBase = profilesT.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
+      const gBase = profilesG.some(p => p.isBase) ? "기본형 저장됨" : "기본형 미녹음";
+      const tKw = getAllKeywords(profilesT, BASE_TAEUL).slice(0, 4).join(", ");
+      const gKw = getAllKeywords(profilesG, BASE_GIDO).slice(0, 4).join(", ");
+      calibInfo.innerHTML =
+        `<strong>내 기기 저장 프로필 (최대 ${MAX_PROFILES}개 · ${EXPIRE_DAYS}일 미사용 자동 정리)</strong><br>` +
+        `• 태을주: ${profilesT.length}개 (${tBase}) · 키워드: ${tKw}<br>` +
+        `• 기도주: ${profilesG.length}개 (${gBase}) · 키워드: ${gKw}`;
     }
 
     function renderStages() {
@@ -512,7 +829,7 @@
 
       if (st.goal === 0) {
         countNum.textContent = st.type === "wait" ? "대기" : "학습";
-        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : "음성 자동 수집 중";
+        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : "음성+키워드 수집 중";
         ringFg.style.strokeDashoffset = CIRC.toFixed(2);
         statusPill.textContent = isListening
           ? (st.type === "calib_taeul" ? "기도주 시작어가 들리면 2단계로 자동 전환" : st.type === "calib_gido" ? "중간 기도로 넘어가면 3단계로 자동 전환" : "태을주 패턴 대기 중")
@@ -521,8 +838,7 @@
         const cur = counts[stageIdx];
         countNum.textContent = cur;
         countGoal.textContent = `/ ${st.goal}독`;
-        const ratio = Math.min(1, cur / st.goal);
-        ringFg.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(2);
+        ringFg.style.strokeDashoffset = (CIRC * (1 - Math.min(1, cur / st.goal))).toFixed(2);
         statusPill.textContent = st.alarm ? "🔔 24독 완료 시 종소리 + 워치/앱 알람" : "자동 카운트 중";
       }
       updateCalibInfo();
@@ -558,20 +874,18 @@
         osc.stop(now + 2.7);
       });
       if (navigator.vibrate) navigator.vibrate(isFinal ? [250, 120, 250, 120, 350] : [200, 100, 250]);
-
       if (window.AndroidBridge && window.AndroidBridge.sendAlarm) {
-        const msg = isFinal
-          ? "기도주 24독 완료! 전체 기도를 마쳤습니다."
-          : "태을주 24독 완료! 기도주 24독을 시작합니다.";
-        window.AndroidBridge.sendAlarm("24독 알림", msg);
+        window.AndroidBridge.sendAlarm("24독 알림", isFinal ? "기도주 24독 완료! 전체 기도를 마쳤습니다." : "태을주 24독 완료! 기도주 24독을 시작합니다.");
       }
     }
 
     function finishTaeulCalibration() {
-      learnedTaeul = extractRepeatedPatterns(taeulLog);
-      if (taeulStartTime > 0) {
-        const avgMs = (Date.now() - taeulStartTime) / 4;
-        taeulCooldown = Math.max(1000, Math.min(4000, Math.round(avgMs * 0.6)));
+      const kw = extractRepeatedPatterns(taeulLog);
+      const sig = averageVector(taeulAudioBuf);
+      const cd = taeulStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - taeulStartTime) / 4) * 0.6))) : 1800;
+      activeCooldownT = cd;
+      if (kw.length || sig.length) {
+        profilesT = upsertProfile(STORE_KEY_T, profilesT, kw, sig, cd, false);
       }
       gidoStartTime = Date.now();
       lastGidoHitTime = Date.now();
@@ -583,10 +897,12 @@
 
     function finishGidoCalibration() {
       if (gidoWatchTimer) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; }
-      learnedGido = extractRepeatedPatterns(gidoLog);
-      if (gidoStartTime > 0) {
-        const avgMs = (Date.now() - gidoStartTime) / 4;
-        gidoCooldown = Math.max(1000, Math.min(4000, Math.round(avgMs * 0.6)));
+      const kw = extractRepeatedPatterns(gidoLog);
+      const sig = averageVector(gidoAudioBuf);
+      const cd = gidoStartTime > 0 ? Math.max(1000, Math.min(4500, Math.round(((Date.now() - gidoStartTime) / 4) * 0.6))) : 1800;
+      activeCooldownG = cd;
+      if (kw.length || sig.length) {
+        profilesG = upsertProfile(STORE_KEY_G, profilesG, kw, sig, cd, false);
       }
       stageIdx = 2;
       showToast("기도주 학습 완료 → 중간 기도 대기");
@@ -596,15 +912,8 @@
     function startGidoWatcher() {
       if (gidoWatchTimer) clearInterval(gidoWatchTimer);
       gidoWatchTimer = setInterval(() => {
-        if (stageIdx !== 1 || !isListening) {
-          clearInterval(gidoWatchTimer);
-          gidoWatchTimer = null;
-          return;
-        }
-        // 최근 12초간 기도주 패턴이 전혀 감지되지 않으면 중간 기도로 판단
-        if (Date.now() - lastGidoHitTime > 12000 && gidoLog.length > 0) {
-          finishGidoCalibration();
-        }
+        if (stageIdx !== 1 || !isListening) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; return; }
+        if (Date.now() - lastGidoHitTime > 12000 && gidoLog.length > 0) finishGidoCalibration();
       }, 1000);
     }
 
@@ -634,9 +943,8 @@
 
       if (st.type === "calib_taeul") {
         if (!taeulStartTime) taeulStartTime = now;
-        // 기도주 시작어가 들리면 태을주 4독 학습 종료 → 2단계 자동 진입
         const gStart = findBest(tail, BASE_GIDO_START);
-        sttLabel.textContent = "태을주 음성 학습 중";
+        sttLabel.textContent = "태을주 음성+키워드 학습 중";
         sttScore.textContent = `기도 전환 ${gStart.score}%`;
         if (gStart.score >= Math.max(thresholdPct, 60) && taeulLog.length >= 2) {
           finishTaeulCalibration();
@@ -649,23 +957,18 @@
       if (st.type === "calib_gido") {
         gidoLog.push(tail);
         const gHit = findBest(tail, BASE_GIDO);
-        sttLabel.textContent = "기도주 음성 학습 중";
+        sttLabel.textContent = "기도주 음성+키워드 학습 중";
         sttScore.textContent = `기도 일치 ${gHit.score}%`;
-        if (gHit.score >= thresholdPct - 10) {
-          lastGidoHitTime = now;
-        }
+        if (gHit.score >= thresholdPct - 10) lastGidoHitTime = now;
         return;
       }
 
       if (st.type === "wait") {
-        const tCands = [...new Set([...learnedTaeul, ...BASE_TAEUL])];
-        const tHit = findBest(tail, tCands);
+        const tHit = findBest(tail, getAllKeywords(profilesT, BASE_TAEUL));
         sttLabel.textContent = "중간 기도 대기 중 (태을주 감시)";
         sttScore.textContent = tHit.matched ? `${tHit.matched} ${tHit.score}%` : `최고 ${tHit.score}%`;
         if (tHit.score >= thresholdPct) {
-          stageIdx = 3;
-          counts[3] = 1;
-          lastCountTime = now;
+          stageIdx = 3; counts[3] = 1; lastCountTime = now;
           showToast("태을주 24독 자동 시작! (1독)");
           flashHit(tHit.matched, tHit.score);
           updateUI();
@@ -674,11 +977,10 @@
       }
 
       if (st.type === "count_taeul") {
-        const tCands = [...new Set([...learnedTaeul, ...BASE_TAEUL])];
-        const hit = findBest(tail, tCands);
-        sttLabel.textContent = "태을주 24독 감지 중";
+        const hit = findBest(tail, getAllKeywords(profilesT, BASE_TAEUL));
+        sttLabel.textContent = "태을주 24독 감지 중 (키워드+소리 지문)";
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
-        if (now - lastCountTime >= taeulCooldown && hit.score >= thresholdPct) {
+        if (now - lastCountTime >= activeCooldownT && hit.score >= thresholdPct) {
           lastCountTime = now;
           incrementCount();
           flashHit(hit.matched, hit.score);
@@ -687,11 +989,10 @@
       }
 
       if (st.type === "count_gido") {
-        const gCands = [...new Set([...learnedGido, ...BASE_GIDO])];
-        const hit = findBest(tail, gCands);
-        sttLabel.textContent = "기도주 24독 감지 중";
+        const hit = findBest(tail, getAllKeywords(profilesG, BASE_GIDO));
+        sttLabel.textContent = "기도주 24독 감지 중 (키워드+소리 지문)";
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
-        if (now - lastCountTime >= gidoCooldown && hit.score >= thresholdPct) {
+        if (now - lastCountTime >= activeCooldownG && hit.score >= thresholdPct) {
           lastCountTime = now;
           incrementCount();
           flashHit(hit.matched, hit.score);
@@ -699,12 +1000,10 @@
       }
     }
 
-    function startRecognition() {
+    async function startRecognition() {
+      await ensureAudioAnalyser();
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        alert("이 환경은 음성 인식(STT)을 지원하지 않습니다.");
-        return;
-      }
+      if (!SR) { alert("이 환경은 음성 인식(STT)을 지원하지 않습니다."); return; }
       recognition = new SR();
       recognition.lang = "ko-KR";
       recognition.continuous = true;
@@ -718,17 +1017,9 @@
         if (latest.trim()) handleSpeech(latest.trim());
       };
 
-      recognition.onend = () => {
-        if (isListening) {
-          try { recognition.start(); } catch (e) {}
-        }
-      };
-
+      recognition.onend = () => { if (isListening) { try { recognition.start(); } catch (e) {} } };
       recognition.onerror = (e) => {
-        if (e.error === "not-allowed") {
-          stopRecognition();
-          alert("마이크 권한을 허용해 주세요.");
-        }
+        if (e.error === "not-allowed") { stopRecognition(); alert("마이크 권한을 허용해 주세요."); }
       };
 
       try {
@@ -736,6 +1027,7 @@
         isListening = true;
         btnMic.textContent = "음성 인식 정지";
         sttText.textContent = "듣는 중...";
+        if (keepScreenOn) applyKeepScreenOn(true);
         if (stageIdx === 1) startGidoWatcher();
         updateUI();
       } catch (e) {}
@@ -744,52 +1036,78 @@
     function stopRecognition() {
       isListening = false;
       if (gidoWatchTimer) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; }
-      if (recognition) {
-        try { recognition.stop(); } catch (e) {}
-        recognition = null;
-      }
+      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
       btnMic.textContent = "음성 인식 시작";
       sttText.textContent = "정지됨";
       sttScore.textContent = "대기";
       updateUI();
     }
 
-    async function toggleWakeLock() {
-      if (!("wakeLock" in navigator)) return alert("이 브라우저는 화면 유지 기능을 지원하지 않습니다.");
-      if (wakeLock) {
-        await wakeLock.release();
-        wakeLock = null;
-        btnWake.textContent = "화면 유지 OFF";
-      } else {
-        try {
-          wakeLock = await navigator.wakeLock.request("screen");
-          btnWake.textContent = "화면 유지 ON";
-        } catch (e) {}
+    // --- 수동 기본형 1독 녹음 ---
+    async function toggleManualRec(target) {
+      const ok = await ensureAudioAnalyser();
+      if (!ok) { alert("마이크 권한을 허용해 주세요."); return; }
+
+      if (manualRecTarget === target) {
+        const dur = Date.now() - manualRecStart;
+        const sig = averageVector(manualRecBuf);
+        const cd = Math.max(1000, Math.min(4500, Math.round(dur * 0.6)));
+        manualRecTarget = null;
+        btnRecTaeul.classList.remove("recording");
+        btnRecGido.classList.remove("recording");
+        btnRecTaeul.textContent = "🎙️ 태을주 기본 1독 녹음";
+        btnRecGido.textContent = "🎙️ 기도주 기본 1독 녹음";
+
+        if (sig.length) {
+          if (target === "taeul") {
+            profilesT = upsertProfile(STORE_KEY_T, profilesT, [], sig, cd, true);
+            activeCooldownT = cd;
+            showToast("태을주 기본형 소리 지문 저장 완료");
+          } else {
+            profilesG = upsertProfile(STORE_KEY_G, profilesG, [], sig, cd, true);
+            activeCooldownG = cd;
+            showToast("기도주 기본형 소리 지문 저장 완료");
+          }
+          updateUI();
+        } else {
+          showToast("소리가 너무 작아 저장되지 않았습니다.");
+        }
+        return;
       }
+
+      manualRecTarget = target;
+      manualRecBuf = [];
+      manualRecStart = Date.now();
+      btnRecTaeul.classList.toggle("recording", target === "taeul");
+      btnRecGido.classList.toggle("recording", target === "gido");
+      btnRecTaeul.textContent = target === "taeul" ? "⏹ 녹음 완료 (1독 끝)" : "🎙️ 태을주 기본 1독 녹음";
+      btnRecGido.textContent = target === "gido" ? "⏹ 녹음 완료 (1독 끝)" : "🎙️ 기도주 기본 1독 녹음";
+      showToast(target === "taeul" ? "태을주 1독 후 완료를 누르세요" : "기도주 1독 후 완료를 누르세요");
     }
 
+    // --- 이벤트 바인딩 ---
     btnMic.addEventListener("click", () => isListening ? stopRecognition() : startRecognition());
+    btnRecTaeul.addEventListener("click", () => toggleManualRec("taeul"));
+    btnRecGido.addEventListener("click", () => toggleManualRec("gido"));
+    btnWake.addEventListener("click", () => applyKeepScreenOn(!keepScreenOn));
+
     document.getElementById("btnMinus").addEventListener("click", () => {
       if (counts[stageIdx] > 0) counts[stageIdx] -= 1;
       updateUI();
     });
     document.getElementById("btnReset").addEventListener("click", () => {
-      counts = [0, 0, 0, 0, 0];
-      stageIdx = 0;
-      taeulStartTime = 0;
-      gidoStartTime = 0;
-      lastGidoHitTime = 0;
-      taeulLog = [];
-      gidoLog = [];
-      learnedTaeul = [];
-      learnedGido = [];
-      taeulCooldown = 1800;
-      gidoCooldown = 1800;
-      lastCountTime = 0;
-      sttText.textContent = "아직 입력 없음";
-      sttScore.textContent = "대기";
-      updateUI();
-      showToast("학습 데이터와 단계를 초기화했습니다.");
+      counts = [0, 0, 0, 0, 0]; stageIdx = 0;
+      taeulStartTime = 0; gidoStartTime = 0; lastGidoHitTime = 0;
+      taeulLog = []; gidoLog = []; taeulAudioBuf = []; gidoAudioBuf = [];
+      liveAudioSig = []; lastCountTime = 0;
+      sttText.textContent = "아직 입력 없음"; sttScore.textContent = "대기";
+      updateUI(); showToast("진행 단계를 처음부터 다시 시작합니다.");
+    });
+    document.getElementById("btnClearProfiles").addEventListener("click", () => {
+      localStorage.removeItem(STORE_KEY_T);
+      localStorage.removeItem(STORE_KEY_G);
+      profilesT = []; profilesG = [];
+      updateUI(); showToast("내 기기에 저장된 프로필을 모두 비웠습니다.");
     });
     document.getElementById("btnTestAlarm").addEventListener("click", () => playBell(false));
     document.getElementById("btnSkipNext").addEventListener("click", () => {
@@ -803,7 +1121,6 @@
       localStorage.setItem("dok24_mode", next);
       btnMode.textContent = next === "dark" ? "라이트 모드" : "다크 모드";
     });
-    btnWake.addEventListener("click", toggleWakeLock);
     document.querySelectorAll(".swatch").forEach(btn => {
       btn.addEventListener("click", () => {
         const theme = btn.dataset.theme;
@@ -814,6 +1131,10 @@
       });
     });
 
+    // 앱 시작 시 자동 청소 및 프로필 로드 + 화면 유지 ON
+    profilesT = loadAndCleanProfiles(STORE_KEY_T);
+    profilesG = loadAndCleanProfiles(STORE_KEY_G);
+    applyKeepScreenOn(true);
     updateUI();
   </script>
 </body>
