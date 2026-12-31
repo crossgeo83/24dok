@@ -162,6 +162,10 @@
       font-weight: 700;
       text-align: center;
     }
+    .status-pill.final-warn {
+      background: rgba(212, 155, 39, 0.2);
+      color: #b07a0c;
+    }
 
     .stt-box {
       width: 100%;
@@ -223,6 +227,40 @@
     }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-sub { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+
+    .goal-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .goal-input-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .goal-input-box span {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .goal-input-box input {
+      width: 56px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 6px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-align: center;
+      background: var(--surface);
+      color: var(--text);
+    }
 
     .calib-info {
       font-size: 0.78rem;
@@ -310,7 +348,7 @@
           </div>
           <div>
             <div class="title">태을주·기도주 24독</div>
-            <div class="subtitle">핸즈프리 · 오디오 지문 + 키워드 자가 학습</div>
+            <div class="subtitle">핸즈프리 · 목표 독수 설정 및 예고 신호</div>
           </div>
         </div>
         <div class="top-controls">
@@ -367,6 +405,17 @@
     </div>
 
     <div class="card">
+      <div class="goal-row">
+        <div class="goal-input-box">
+          <span>태을주 목표</span>
+          <input type="number" id="inputGoalT" min="1" max="1000" value="24" />
+        </div>
+        <div class="goal-input-box">
+          <span>기도주 목표</span>
+          <input type="number" id="inputGoalG" min="1" max="1000" value="24" />
+        </div>
+      </div>
+
       <div class="calib-info" id="calibInfo">
         <strong>내 기기 저장 프로필 (최대 8개 · 30일 미사용 자동 정리)</strong><br>
         • 태을주: 불러오는 중...<br>
@@ -395,7 +444,7 @@
       </div>
 
       <div class="sub-actions">
-        <button class="btn-mini" id="btnTestAlarm">24독 알람 테스트</button>
+        <button class="btn-mini" id="btnTestAlarm">알람 테스트</button>
         <button class="btn-mini" id="btnSkipNext">다음 단계로</button>
         <button class="btn-mini" id="btnClearProfiles">프로필 비우기</button>
       </div>
@@ -415,13 +464,18 @@
     const BASE_GIDO_START = ["시천주", "조화정", "영세불망"];
     const BASE_GIDO = ["지기금지", "원위대강", "오니대강", "시천주", "조화정", "영세불망"];
 
-    const STAGES = [
-      { id: 0, type: "calib_taeul", short: "태을 학습", title: "1단계 · 태을주 자동 학습 (4독)", desc: "평소대로 태을주 4독 후 기도주를 시작하면 자동으로 넘어갑니다.", goal: 0, alarm: false },
-      { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 다른 주문의 첫 단어가 들리면 즉시 대기 단계로 넘어갑니다.", goal: 0, alarm: false },
-      { id: 2, type: "wait",        short: "중간 대기", title: "3단계 · 중간 기도 (대기)", desc: "중간 주문은 무시합니다. 저장된 태을주 패턴이 감지되면 24독을 시작합니다.", goal: 0, alarm: false },
-      { id: 3, type: "count_taeul", short: "태을 24",  title: "4단계 · 태을주 24독", desc: "태을천 상원군 훔리치야도래 훔리함리 사바하", goal: 24, alarm: true },
-      { id: 4, type: "count_gido",  short: "기도 24",  title: "5단계 · 기도주 24독", desc: "시천주 조화정 영세불망 만사지 지기금지 원위대강", goal: 24, alarm: true }
-    ];
+    let goalT = Math.max(1, parseInt(localStorage.getItem("dok24_goal_t") || "24", 10));
+    let goalG = Math.max(1, parseInt(localStorage.getItem("dok24_goal_g") || "24", 10));
+
+    function getStages() {
+      return [
+        { id: 0, type: "calib_taeul", short: "태을 학습", title: "1단계 · 태을주 자동 학습 (4독)", desc: "평소대로 태을주 4독 후 기도주를 시작하면 자동으로 넘어갑니다.", goal: 0, alarm: false },
+        { id: 1, type: "calib_gido",  short: "기도 학습", title: "2단계 · 기도주 자동 학습 (4독)", desc: "기도주 4독 후 다른 주문의 첫 단어가 들리면 즉시 대기 단계로 넘어갑니다.", goal: 0, alarm: false },
+        { id: 2, type: "wait",        short: "중간 대기", title: "3단계 · 중간 기도 (대기)", desc: "중간 주문은 무시합니다. 저장된 태을주 패턴이 감지되면 본 독수를 시작합니다.", goal: 0, alarm: false },
+        { id: 3, type: "count_taeul", short: `태을 ${goalT}`, title: `4단계 · 태을주 ${goalT}독`, desc: "태을천 상원군 훔리치야도래 훔리함리 사바하", goal: goalT, alarm: true },
+        { id: 4, type: "count_gido",  short: `기도 ${goalG}`, title: `5단계 · 기도주 ${goalG}독`, desc: `시천주 조화정 영세불망 만사지 지기금지 원위대강 (${Math.max(1, goalG - 1)}독에 예고 신호)`, goal: goalG, alarm: true }
+      ];
+    }
 
     let stageIdx = 0;
     let counts = [0, 0, 0, 0, 0];
@@ -473,6 +527,8 @@
     const btnWake = document.getElementById("btnWake");
     const btnRecTaeul = document.getElementById("btnRecTaeul");
     const btnRecGido = document.getElementById("btnRecGido");
+    const inputGoalT = document.getElementById("inputGoalT");
+    const inputGoalG = document.getElementById("inputGoalG");
     const thresholdRange = document.getElementById("thresholdRange");
     const thresholdVal = document.getElementById("thresholdVal");
     const audioThRange = document.getElementById("audioThRange");
@@ -485,6 +541,23 @@
     document.body.dataset.theme = savedTheme;
     btnMode.textContent = savedMode === "dark" ? "라이트 모드" : "다크 모드";
     document.querySelectorAll(".swatch").forEach(el => el.classList.toggle("active", el.dataset.theme === savedTheme));
+
+    inputGoalT.value = goalT;
+    inputGoalG.value = goalG;
+    inputGoalT.addEventListener("change", () => {
+      const v = parseInt(inputGoalT.value, 10);
+      goalT = (!isNaN(v) && v >= 1) ? Math.min(1000, v) : 24;
+      inputGoalT.value = goalT;
+      localStorage.setItem("dok24_goal_t", String(goalT));
+      updateUI();
+    });
+    inputGoalG.addEventListener("change", () => {
+      const v = parseInt(inputGoalG.value, 10);
+      goalG = (!isNaN(v) && v >= 1) ? Math.min(1000, v) : 24;
+      inputGoalG.value = goalG;
+      localStorage.setItem("dok24_goal_g", String(goalG));
+      updateUI();
+    });
 
     thresholdRange.value = thresholdPct;
     thresholdVal.textContent = thresholdPct + "%";
@@ -736,8 +809,9 @@
     }
 
     function renderStages() {
+      const stages = getStages();
       stagesEl.innerHTML = "";
-      STAGES.forEach((st, i) => {
+      stages.forEach((st, i) => {
         const b = document.createElement("button");
         const isDone = i < stageIdx || (st.goal > 0 && counts[i] >= st.goal);
         b.className = "stage-btn" + (i === stageIdx ? " active" : "") + (isDone ? " done" : "");
@@ -749,13 +823,15 @@
     }
 
     function updateUI() {
-      const st = STAGES[stageIdx];
+      const stages = getStages();
+      const st = stages[stageIdx];
       chantTitle.textContent = st.title;
       chantText.textContent = st.desc;
+      statusPill.classList.remove("final-warn");
 
       if (st.goal === 0) {
         countNum.textContent = st.type === "wait" ? "대기" : (st.type === "calib_gido" ? `${gidoHitCount}/4` : "학습");
-        countGoal.textContent = st.type === "wait" ? "태을주 감지 시 24독" : (st.type === "calib_gido" ? "다른 단어 시 자동 완료" : "키워드 자동 수집");
+        countGoal.textContent = st.type === "wait" ? `태을주 감지 시 ${goalT}독` : (st.type === "calib_gido" ? "다른 단어 시 자동 완료" : "키워드 자동 수집");
         ringFg.style.strokeDashoffset = CIRC.toFixed(2);
         statusPill.textContent = isListening
           ? (st.type === "calib_taeul" ? "기도주 시작어가 들리면 2단계로 자동 전환" : st.type === "calib_gido" ? "기도주 4회 후 다른 주문이 들리면 즉시 전환" : "태을주 패턴 대기 중")
@@ -765,7 +841,12 @@
         countNum.textContent = cur;
         countGoal.textContent = `/ ${st.goal}독`;
         ringFg.style.strokeDashoffset = (CIRC * (1 - Math.min(1, cur / st.goal))).toFixed(2);
-        statusPill.textContent = st.alarm ? "🔔 24독 완료 시 종소리 + 워치/앱 알람" : "자동 카운트 중";
+        if (st.type === "count_gido" && st.goal > 1 && cur === st.goal - 1) {
+          statusPill.textContent = "🔔 마지막 1독입니다! 길게 빼서 마무리하세요";
+          statusPill.classList.add("final-warn");
+        } else {
+          statusPill.textContent = st.alarm ? `🔔 ${st.goal}독 완료 시 종소리 + 워치/앱 알람` : "자동 카운트 중";
+        }
       }
       updateCalibInfo();
       renderStages();
@@ -781,6 +862,21 @@
       sttBox.classList.add("hit");
       sttScore.textContent = `✓ ${matched} ${score}% (+1)`;
       setTimeout(() => sttBox.classList.remove("hit"), 550);
+    }
+
+    // 마지막 1독 예고 신호 (맑은 단음 종소리 1회 + 짧은 진동)
+    function playPreviewChime() {
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 1.5);
+      if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
     }
 
     function playBell(isFinal = false) {
@@ -799,7 +895,10 @@
       });
       if (navigator.vibrate) navigator.vibrate(isFinal ? [250, 120, 250, 120, 350] : [200, 100, 250]);
       if (window.AndroidBridge && window.AndroidBridge.sendAlarm) {
-        window.AndroidBridge.sendAlarm("24독 알림", isFinal ? "기도주 24독 완료! 전체 기도를 마쳤습니다." : "태을주 24독 완료! 기도주 24독을 시작합니다.");
+        window.AndroidBridge.sendAlarm(
+          "24독 알림",
+          isFinal ? `기도주 ${goalG}독 완료! 전체 기도를 마쳤습니다.` : `태을주 ${goalT}독 완료! 기도주 ${goalG}독을 시작합니다.`
+        );
       }
     }
 
@@ -811,7 +910,7 @@
       if (kw.length) profilesT = upsertProfile(STORE_KEY_T, profilesT, kw, [], cd, false);
       gidoStartTime = Date.now();
       lastGidoHitTime = Date.now();
-      gidoHitCount = 1; // 기도주 시작어가 이미 들렸으므로 1회 시작
+      gidoHitCount = 1;
       gidoLog = [];
       stageIdx = 1;
       showToast("태을주 학습 완료 → 기도주 학습 시작");
@@ -835,21 +934,30 @@
       if (gidoWatchTimer) clearInterval(gidoWatchTimer);
       gidoWatchTimer = setInterval(() => {
         if (stageIdx !== 1 || !isListening) { clearInterval(gidoWatchTimer); gidoWatchTimer = null; return; }
-        // 보조 안전망: 4회 이상 감지 후 6초간 무응답이면 자동 마감
         if (gidoHitCount >= 4 && Date.now() - lastGidoHitTime > 6000) finishGidoCalibration();
       }, 1000);
     }
 
     function incrementCount() {
+      const stages = getStages();
       counts[stageIdx] += 1;
-      const st = STAGES[stageIdx];
+      const st = stages[stageIdx];
+
+      // 기도주 마지막 1독 전 (예: 23독) 예고 신호
+      if (st.type === "count_gido" && st.goal > 1 && counts[stageIdx] === st.goal - 1) {
+        playPreviewChime();
+        showToast(`${counts[stageIdx]}독 완료! 마지막 1독 길게 빼세요`);
+        updateUI();
+        return;
+      }
+
       if (counts[stageIdx] >= st.goal) {
         if (st.alarm) {
-          const isFinal = stageIdx === STAGES.length - 1;
+          const isFinal = stageIdx === stages.length - 1;
           playBell(isFinal);
-          showToast(isFinal ? "기도주 24독 완료! 전체 기도를 마쳤습니다." : "태을주 24독 완료! 기도주 24독 시작");
+          showToast(isFinal ? `기도주 ${goalG}독 완료! 전체 기도를 마쳤습니다.` : `태을주 ${goalT}독 완료! 기도주 ${goalG}독 시작`);
         }
-        if (stageIdx < STAGES.length - 1) stageIdx += 1;
+        if (stageIdx < stages.length - 1) stageIdx += 1;
       } else {
         if (navigator.vibrate) navigator.vibrate(25);
       }
@@ -862,7 +970,7 @@
       sttText.textContent = tail;
 
       const now = Date.now();
-      const st = STAGES[stageIdx];
+      const st = getStages()[stageIdx];
 
       if (st.type === "calib_taeul") {
         if (!taeulStartTime) taeulStartTime = now;
@@ -880,7 +988,6 @@
         sttLabel.textContent = "기도주 키워드 학습 중";
         sttScore.textContent = `기도 ${gidoHitCount}/4 · 일치 ${gHit.score}%`;
 
-        // 기도주와 일치하면 카운트(쿨다운 반영) 및 로그 누적
         if (gHit.score >= thresholdPct - 10) {
           gidoLog.push(tail);
           const baseG = profilesG.find(p => p.isBase);
@@ -893,7 +1000,6 @@
           return;
         }
 
-        // 핵심: 기도주 4회 이상 후, 기도주와 전혀 다른 단어(일치율 30% 미만)가 들어오면 즉시 종료
         if (gidoHitCount >= 4 && gHit.score < 30 && tail.replace(/[^가-힣]/g, "").length >= 3) {
           finishGidoCalibration();
           return;
@@ -907,7 +1013,7 @@
         sttScore.textContent = tHit.matched ? `${tHit.matched} ${tHit.score}%` : `최고 ${tHit.score}%`;
         if (tHit.score >= thresholdPct) {
           stageIdx = 3; counts[3] = 1; lastCountTime = now;
-          showToast("태을주 24독 자동 시작! (1독)");
+          showToast(`태을주 ${goalT}독 자동 시작! (1독)`);
           flashHit(tHit.matched, tHit.score);
           updateUI();
         }
@@ -916,7 +1022,7 @@
 
       if (st.type === "count_taeul") {
         const hit = findBest(tail, getAllKeywords(profilesT, BASE_TAEUL));
-        sttLabel.textContent = "태을주 24독 감지 중";
+        sttLabel.textContent = `태을주 ${goalT}독 감지 중`;
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
         if (now - lastCountTime >= activeCooldownT && hit.score >= thresholdPct) {
           lastCountTime = now; incrementCount(); flashHit(hit.matched, hit.score);
@@ -926,7 +1032,7 @@
 
       if (st.type === "count_gido") {
         const hit = findBest(tail, getAllKeywords(profilesG, BASE_GIDO));
-        sttLabel.textContent = "기도주 24독 감지 중";
+        sttLabel.textContent = `기도주 ${goalG}독 감지 중`;
         sttScore.textContent = hit.matched ? `${hit.matched} ${hit.score}%` : `최고 ${hit.score}%`;
         if (now - lastCountTime >= activeCooldownG && hit.score >= thresholdPct) {
           lastCountTime = now; incrementCount(); flashHit(hit.matched, hit.score);
@@ -1049,11 +1155,12 @@
       profilesT = []; profilesG = [];
       updateUI(); showToast("내 기기에 저장된 프로필을 모두 비웠습니다.");
     });
-    document.getElementById("btnTestAlarm").addEventListener("click", () => playBell(false));
+    document.getElementById("btnTestAlarm").addEventListener("click", () => playPreviewChime());
     document.getElementById("btnSkipNext").addEventListener("click", () => {
+      const stages = getStages();
       if (stageIdx === 0) finishTaeulCalibration();
       else if (stageIdx === 1) finishGidoCalibration();
-      else if (stageIdx < STAGES.length - 1) { stageIdx += 1; updateUI(); }
+      else if (stageIdx < stages.length - 1) { stageIdx += 1; updateUI(); }
     });
     btnMode.addEventListener("click", () => {
       const next = document.body.dataset.mode === "dark" ? "light" : "dark";
